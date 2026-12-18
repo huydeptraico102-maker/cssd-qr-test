@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>CSSD - Quét QR Nhập Liệu (GitHub Pages)</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
+  onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';document.head.appendChild(s);"></script>
+<style>
+  :root { --bg:#f4f6f9; --card:#ffffff; --primary:#1a73e8; --primary-dark:#1557b0; --ok:#188038; --err:#c5221f; --warn:#b06000; --border:#dadce0; --text:#202124; --muted:#5f6368; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:15px; padding-bottom:84px; }
+  .topbar { background:var(--primary); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(0,0,0,.15); gap:8px; }
+  .topbar h1 { margin:0; font-size:16px; font-weight:700; }
+  .top-actions { display:flex; align-items:center; gap:6px; }
+  .badge { background:rgba(255,255,255,.22); padding:3px 8px; border-radius:99px; font-size:11px; font-weight:600; white-space:nowrap; }
+  .btn-top { background:rgba(255,255,255,.2); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; text-decoration:none; }
+  .wrap { max-width:760px; margin:0 auto; padding:12px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .card h2 { margin:0 0 10px; font-size:15px; color:#174ea6; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tabs { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  @media (min-width:600px) { .tabs { grid-template-columns:repeat(4,1fr); } }
+  .tab { border:1px solid var(--border); background:#fff; padding:10px 8px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:center; color:var(--text); }
+  .tab.active { background:#e8f0fe; border-color:var(--primary); color:var(--primary-dark); }
+  .grid { display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:560px) { .grid-2 { grid-template-columns:1fr 1fr; } }
+  label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:4px; }
+  input, select, textarea { width:100%; padding:10px 11px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fff; color:var(--text); }
+  input:focus, select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(26,115,232,.18); }
+  .btn { border:none; border-radius:10px; padding:11px 14px; font-size:14px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-primary:hover { background:var(--primary-dark); }
+  .btn-success { background:var(--ok); color:#fff; }
+  .btn-outline { background:#fff; border:1px solid var(--border); color:var(--text); }
+  .btn-danger { background:#fce8e6; color:var(--err); padding:6px 10px; font-size:13px; }
+  .btn-sm { padding:7px 10px; font-size:13px; border-radius:8px; }
+  .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .scanner-box { border:2px dashed #9aa0a6; border-radius:12px; overflow:hidden; background:#000; min-height:48px; margin-top:8px; }
+  #qr-reader { width:100%; }
+  .scan-row { display:flex; gap:8px; margin-top:10px; }
+  .scan-row input { flex:1; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { border:1px solid #c6dafc; background:#f1f6fe; color:#174ea6; border-radius:99px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; }
+  .chip:active { background:#d2e3fc; }
+  .cart-item { border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:8px; background:#fafbfc; }
+  .cart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .cart-title { font-weight:700; font-size:14px; }
+  .cart-code { display:inline-block; background:#e8f0fe; color:var(--primary-dark); padding:2px 7px; border-radius:6px; font-size:12px; font-weight:700; margin-right:6px; }
+  .qty-ctrl { display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .qty-btn { width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; font-size:18px; font-weight:700; cursor:pointer; }
+  .qty-val { width:58px; text-align:center; padding:6px; font-weight:700; }
+  .toast { position:fixed; top:62px; left:50%; transform:translateX(-50%); background:#202124; color:#fff; padding:9px 16px; border-radius:99px; font-size:13px; font-weight:600; z-index:50; display:none; box-shadow:0 4px 12px rgba(0,0,0,.25); max-width:92%; text-align:center; }
+  .status-banner { padding:11px 14px; border-radius:10px; margin-bottom:12px; font-size:14px; font-weight:600; display:none; }
+  .status-ok { background:#e6f4ea; color:#137333; border:1px solid #ceead6; }
+  .status-err { background:#fce8e6; color:#c5221f; border:1px solid #fad2cf; }
+  .status-warn { background:#fef7e0; color:#b06000; border:1px solid #fde293; }
+  .footer-bar { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--border); padding:10px 14px; z-index:20; display:flex; justify-content:center; }
+  .footer-inner { width:100%; max-width:760px; display:flex; gap:10px; align-items:center; }
+  .hidden { display:none !important; }
+  .row-inline { display:flex; gap:8px; align-items:center; }
+  .muted { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>CSSD - Quét QR Nhập Liệu</h1>
+  <div class="top-actions">
+    <a href="print-qr.html" target="_blank" class="btn-top">Bảng QR</a>
+    <button type="button" class="btn-top" onclick="toggleSettings()">Kết nối Sheet</button>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<div class="wrap">
+  <!-- CÀI ĐẶT KẾT NỐI GOOGLE APPS SCRIPT -->
+  <div id="settingsCard" class="card hidden">
+    <h2>Kết nối Google Sheet (Apps Script URL)</h2>
+    <div class="grid">
+      <div>
+        <label for="gasUrlInput">Đường dẫn Web App Apps Script (kết thúc bằng /exec)</label>
+        <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="row-inline" style="flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveGasUrl()">Lưu URL</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="testGasConnection()">Kiểm tra kết nối</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="toggleSettings(false)">Đóng</button>
+      </div>
+      <div id="connStatus" class="muted"></div>
+      <div class="muted">Mẹo chia sẻ nhanh cho máy khác: thêm <code>?api=URL_WEB_APP</code> vào cuối link GitHub Pages để máy mở lên tự lưu luôn.</div>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH MỞ KHÓA PIN -->
+  <div id="pinCard" class="card">
+    <h2>Mở khóa biểu mẫu CSSD</h2>
+    <div class="grid">
+      <div>
+        <label for="pinInput">Mã PIN nội bộ</label>
+        <input id="pinInput" type="password" placeholder="Nhập mã PIN (vd: CSSDQY17)" autocomplete="off">
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;">
+        <input id="rememberPin" type="checkbox" checked style="width:auto;"> Ghi nhớ PIN trên thiết bị này
+      </label>
+      <button class="btn btn-primary" onclick="unlockPin()">Mở khóa</button>
+      <div id="pinErr" class="muted" style="color:var(--err);"></div>
+    </div>
+  </div>
+
+  <!-- THÂN ỨNG DỤNG -->
+  <div id="appBody" class="hidden">
+    <div id="noUrlWarn" class="status-banner status-warn" style="display:none;">
+      Chưa cấu hình URL Google Apps Script. Hãy bấm <b>"Kết nối Sheet"</b> ở góc trên để dán link <code>/exec</code> trước khi gửi dữ liệu.
+    </div>
+    <div id="statusBanner" class="status-banner"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="may_hap" onclick="switchTab('may_hap')">1. Máy hấp</button>
+      <button class="tab" data-tab="giao_nhan_dung_cu" onclick="switchTab('giao_nhan_dung_cu')">2. Giao nhận DC</button>
+      <button class="tab" data-tab="giao_nhan_do_vai" onclick="switchTab('giao_nhan_do_vai')">3. Giao nhận vải</button>
+      <button class="tab" data-tab="hap_plasma" onclick="switchTab('hap_plasma')">4. Hấp Plasma</button>
+    </div>
+
+    <div class="card">
+      <h2>Thông tin chung <button type="button" class="btn btn-outline btn-sm" onclick="fillNowTime()">Giờ hiện tại</button></h2>
+      <div id="headerFields" class="grid grid-2"></div>
+    </div>
+
+    <div class="card">
+      <h2>Quét mã QR / Chọn nhanh <span id="camStateBadge" class="muted">Camera đang tắt</span></h2>
+      <div class="row-inline" style="flex-wrap:wrap;">
+        <button id="btnStartCam" type="button" class="btn btn-primary" onclick="toggleCamera()">Bật Camera quét QR</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="focusManualScan()">Đầu đọc USB/Bluetooth</button>
+      </div>
+      <div id="scannerContainer" class="scanner-box hidden">
+        <div id="qr-reader"></div>
+      </div>
+      <div class="scan-row">
+        <input id="quickScanInput" type="text" list="itemDatalist" placeholder="Quét đầu đọc hoặc gõ mã/tên (vd: DH014, tiểu phẫu)...">
+        <button type="button" class="btn btn-outline" onclick="handleQuickInputAdd()">+ Thêm</button>
+      </div>
+      <datalist id="itemDatalist"></datalist>
+      <div id="quickChipsWrap" style="margin-top:10px;">
+        <div class="muted">Chạm nhanh dụng cụ theo ca hay dùng (+1):</div>
+        <div id="quickChips" class="chips"></div>
+      </div>
+      <div class="muted" style="margin-top:8px;">Mẹo: Hỗ trợ quét QR lẻ, <b>QR Combo</b> (<code>COMBO:DH001x2,DH002x2</code>), và mã lò <b>lo_1/lo_2/lo_3</b>.</div>
+    </div>
+
+    <div class="card">
+      <h2>Danh sách đã quét (<span id="cartCount">0</span> dòng) <button type="button" class="btn btn-outline btn-sm" onclick="clearCart()">Xóa hết</button></h2>
+      <div id="cartList"><div class="muted">Chưa có vật tư/dụng cụ nào. Hãy bật camera, chạm nút nhanh hoặc gõ mã ở trên.</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="footerBar" class="footer-bar hidden">
+  <div class="footer-inner">
+    <div style="flex:1;font-size:13px;"><b id="totalQtyText">0</b> món sẽ được ghi</div>
+    <button id="btnSubmit" type="button" class="btn btn-success" style="min-width:170px;" onclick="submitForm()">Gửi vào Google Sheet</button>
+  </div>
+</div>
+
+<script>
+// Bạn có thể dán cứng URL Web App Apps Script vào đây trước khi đẩy lên GitHub:
+var DEFAULT_GAS_URL = "";
+
+var CATALOG = {"ds_nhat_ky": [{"c": "may_hap", "l": "1. Nhật ký vận hành máy hấp"}, {"c": "giao_nhan_dung_cu", "l": "2. Nhật ký giao nhận dụng cụ"}, {"c": "giao_nhan_do_vai", "l": "3. Nhật ký giao nhận đồ vải"}, {"c": "hap_plasma", "l": "4. Nhật ký hấp plasma"}], "ds_lo_hap": [{"c": "lo_1", "l": "Lò 1"}, {"c": "lo_2", "l": "Lò 2"}, {"c": "lo_3", "l": "Lò 3"}], "ds_nguoi_van_hanh": [{"c": "nguoi_truc", "l": "Người trực"}, {"c": "ha", "l": "Hà"}, {"c": "huy", "l": "Huy"}, {"c": "khac", "l": "Người khác (tự nhập)"}], "ds_nguoi_nhan": [{"c": "thao", "l": "Thảo"}, {"c": "yen", "l": "Yến"}, {"c": "thuy", "l": "Thúy"}, {"c": "duong", "l": "Dương"}, {"c": "tram", "l": "Trâm"}, {"c": "nhien", "l": "Nhiên"}, {"c": "tin", "l": "Tín"}, {"c": "huong", "l": "Hương"}, {"c": "dung", "l": "Dũng"}, {"c": "thanh", "l": "Thành"}, {"c": "hang", "l": "Hãng"}, {"c": "ha", "l": "Hà"}, {"c": "nguoi_truc", "l": "Người trực"}, {"c": "A3", "l": "A3"}, {"c": "A14", "l": "A14"}, {"c": "B1", "l": "B1"}, {"c": "B3", "l": "B3"}, {"c": "B9", "l": "B9"}, {"c": "B11", "l": "B11"}, {"c": "khac", "l": "Người khác (tự nhập)"}], "ds_ket_qua_me": [{"c": "dat", "l": "Đạt"}, {"c": "khong_dat", "l": "Không đạt"}], "ds_khoa_phong": [{"c": "A3", "l": "A3"}, {"c": "A14", "l": "A14"}, {"c": "B1", "l": "B1"}, {"c": "B3", "l": "B3"}, {"c": "B5", "l": "B5"}, {"c": "B9", "l": "B9"}, {"c": "B11", "l": "B11"}, {"c": "khac", "l": "Khoa/Phòng khác (tự nhập)"}], "ds_chi_thi_plasma": [{"c": "chuyen_mau_dung", "l": "Chuyển màu đúng"}, {"c": "chuyen_khong_deu", "l": "Chuyển không đều"}, {"c": "khong_chuyen_mau", "l": "Không chuyển màu"}], "ds_do_hap": [{"c": "DH001", "l": "DH001 - Gói săng"}, {"c": "DH002", "l": "DH002 - Gói áo choàng"}, {"c": "DH003", "l": "DH003 - Hộp săng bổ sung"}, {"c": "DH004", "l": "DH004 - Hộp áo bổ sung"}, {"c": "DH005", "l": "DH005 - Gói áo quần"}, {"c": "DH006", "l": "DH006 - Khay gây mê"}, {"c": "DH007", "l": "DH007 - Khay tê tủy"}, {"c": "DH008", "l": "DH008 - Dây điện đốt"}, {"c": "DH009", "l": "DH009 - Dây hút"}, {"c": "DH010", "l": "DH010 - Thun vô trùng"}, {"c": "DH011", "l": "DH011 - Bộ tô chén"}, {"c": "DH012", "l": "DH012 - Bộ chụp đèn"}, {"c": "DH013", "l": "DH013 - Gói kìm"}, {"c": "DH014", "l": "DH014 - Gói khoan"}, {"c": "DH015", "l": "DH015 - Bộ bổ sung A"}, {"c": "DH016", "l": "DH016 - Bộ bổ sung B"}, {"c": "DH017", "l": "DH017 - Bộ chi trên 1"}, {"c": "DH018", "l": "DH018 - Bộ chi trên 2"}, {"c": "DH019", "l": "DH019 - Bộ chi dưới 1"}, {"c": "DH020", "l": "DH020 - Bộ chi dưới 2"}, {"c": "DH021", "l": "DH021 - Bộ tiểu phẫu"}, {"c": "DH022", "l": "DH022 - Bộ bụng 1"}, {"c": "DH023", "l": "DH023 - Bộ bụng 2"}, {"c": "DH024", "l": "DH024 - Bộ bụng 3"}, {"c": "DH025", "l": "DH025 - Bộ bụng 4"}, {"c": "DH026", "l": "DH026 - Bộ bụng 5"}, {"c": "DH027", "l": "DH027 - Bộ Amydal"}, {"c": "DH028", "l": "DH028 - Bộ vách ngăn"}, {"c": "DH029", "l": "DH029 - Bộ xương chũm"}, {"c": "DH030", "l": "DH030 - Bộ mắt tổng hợp"}, {"c": "DH031", "l": "DH031 - Dụng cụ bổ sung mắt"}, {"c": "DH032", "l": "DH032 - Bộ mắt đại phẫu"}, {"c": "DH033", "l": "DH033 - Bộ mắt phaco"}, {"c": "DH034", "l": "DH034 - Bộ Răng - Hàm - Mặt"}, {"c": "DH035", "l": "DH035 - Bộ phẫu thuật hàm mặt"}, {"c": "DH036", "l": "DH036 - Bộ trĩ"}, {"c": "DH037", "l": "DH037 - Bộ ruột thừa"}, {"c": "DH038", "l": "DH038 - Bộ thoát vị"}, {"c": "DH039", "l": "DH039 - Bộ nội soi"}, {"c": "DH040", "l": "DH040 - Bộ ngực"}, {"c": "DH041", "l": "DH041 - Bộ mạch máu"}, {"c": "DH042", "l": "DH042 - Bộ nội soi tử cung"}, {"c": "DH043", "l": "DH043 - Bộ mở khí quản"}, {"c": "DH044", "l": "DH044 - Bộ chọc dò ổ bụng"}, {"c": "DH045", "l": "DH045 - Bộ troca"}, {"c": "DH046", "l": "DH046 - Bộ bổ sung chấn thương"}, {"c": "DH047", "l": "DH047 - Bộ cắt đoạn"}, {"c": "DH048", "l": "DH048 - Bộ cột sống"}, {"c": "DH049", "l": "DH049 - Bộ sọ não"}, {"c": "DH050", "l": "DH050 - Bộ dây chằng khớp gối"}, {"c": "DH051", "l": "DH051 - Bộ vi phẫu"}, {"c": "DH052", "l": "DH052 - Bộ sụn chêm"}, {"c": "DH053", "l": "DH053 - Bộ vén não"}, {"c": "DH054", "l": "DH054 - Bộ cột sống IQlife"}, {"c": "DH055", "l": "DH055 - Hộp khoan"}, {"c": "DH056", "l": "DH056 - Hộp khoan mới"}, {"c": "DH057", "l": "DH057 - Hộp đầu khoan"}, {"c": "DH058", "l": "DH058 - Dung cụ khoa A14"}, {"c": "DH059", "l": "DH059 - Dụng cụ khoa B3"}, {"c": "DH060", "l": "DH060 - Hộp mét"}, {"c": "DH061", "l": "DH061 - Hãng BMS - khớp háng"}, {"c": "DH062", "l": "DH062 - Bộ decal"}, {"c": "DH063", "l": "DH063 - Hộp gạc bụng hấp"}, {"c": "DH064", "l": "DH064 - Bộ nội soi BTD"}, {"c": "DH065", "l": "DH065 - Bộ dây chằng BTD"}, {"c": "DH066", "l": "DH066 - Dụng cụ khoa B11"}, {"c": "DH067", "l": "DH067 - Hộp khoan B8"}, {"c": "DH068", "l": "DH068 - Hộp vít"}, {"c": "DH069", "l": "DH069 - Bộ gama"}, {"c": "DH070", "l": "DH070 - Bộ đinh nội tủy"}, {"c": "DH071", "l": "DH071 - Dụng cụ khoa A3"}, {"c": "DH072", "l": "DH072 - Bộ cột sống Việt Tường"}, {"c": "DH073", "l": "DH073 - Kìm"}, {"c": "DH074", "l": "DH074 - Hộp pin"}, {"c": "DH075", "l": "DH075 - Dụng cụ khoa B1"}, {"c": "DH076", "l": "DH076 - Hộp nẹp"}, {"c": "DH077", "l": "DH077 - Bộ mắt"}, {"c": "DH078", "l": "DH078 - Hộp bông"}, {"c": "DH079", "l": "DH079 - Bộ lấy ĐNT"}, {"c": "DH080", "l": "DH080 - Dụng cụ khoa A11"}, {"c": "DH081", "l": "DH081 - Bộ nội soi My Tâm"}, {"c": "DH082", "l": "DH082 - Pin khoan"}, {"c": "DH083", "l": "DH083 - Hộp săng lỗ"}, {"c": "DH084", "l": "DH084 - Bộ khớp háng Việt Tường"}, {"c": "DH085", "l": "DH085 - Dao phá da"}, {"c": "DH086", "l": "DH086 - Gói tuyến tiền liệt"}, {"c": "DH087", "l": "DH087 - Hộp khoan B"}, {"c": "DH088", "l": "DH088 - Hộp mét bụng nội soi"}, {"c": "DH089", "l": "DH089 - Dụng cụ khoa B9"}, {"c": "DH090", "l": "DH090 - Bộ cột sống IDMED"}, {"c": "DH091", "l": "DH091 - Gói ĐNT"}, {"c": "DH092", "l": "DH092 - Bộ khớp háng TVT"}, {"c": "DH093", "l": "DH093 - Tua vít cầm tay"}, {"c": "DH094", "l": "DH094 - Máy cưa lắc"}, {"c": "DH095", "l": "DH095 - Máy ghim da"}, {"c": "DH096", "l": "DH096 - Xốp đen"}, {"c": "DH097", "l": "DH097 - Khoan sọ não"}, {"c": "DH098", "l": "DH098 - Mũi mài khoan sọ não"}, {"c": "DH099", "l": "DH099 - Mũi khoan mới"}, {"c": "DH100", "l": "DH100 - Đĩa cột sống Việt Tường"}, {"c": "DH101", "l": "DH101 - Hộp kim"}, {"c": "DH102", "l": "DH102 - Bộ nội soi khớp gối"}, {"c": "DH103", "l": "DH103 - Khoan cứng khoan mềm"}, {"c": "DH104", "l": "DH104 - Bộ nong niệu đạo"}, {"c": "DH105", "l": "DH105 - Bộ nong thận tán sỏi qua da"}], "ds_dung_cu_plasma": [{"c": "DC001", "l": "DC001 - Dây điện đốt"}, {"c": "DC002", "l": "DC002 - Dây hút"}, {"c": "DC003", "l": "DC003 - Máy ghim da"}, {"c": "DC004", "l": "DC004 - Dây nội soi tai - mũi - họng"}, {"c": "DC005", "l": "DC005 - Dây nội soi khớp gối, vai"}, {"c": "DC006", "l": "DC006 - Dây nội soi tán sỏi"}, {"c": "DC007", "l": "DC007 - Kẹp cầm máu lưỡng cực (Bipolar)"}, {"c": "DC008", "l": "DC008 - Dụng cụ nội soi ổ bụng"}, {"c": "DC009", "l": "DC009 - Dây đốt + dây Co2"}, {"c": "DC010", "l": "DC010 - Dây hút nhớt"}, {"c": "DC011", "l": "DC011 - Dao phá da"}, {"c": "DC012", "l": "DC012 - Dụng cụ B9"}, {"c": "DC013", "l": "DC013 - Dụng cụ A3"}, {"c": "DC014", "l": "DC014 - Dụng cụ nội soi dây chằng khớp gối"}, {"c": "DC015", "l": "DC015 - Kìm"}, {"c": "DC016", "l": "DC016 - Hộp cầu đốt động mạch"}, {"c": "DC017", "l": "DC017 - Đinh vít"}, {"c": "DC018", "l": "DC018 - Ống thông luồng kim"}, {"c": "DC019", "l": "DC019 - Xốp đen"}, {"c": "DC020", "l": "DC020 - Dây đặt stent khí quản"}, {"c": "DC021", "l": "DC021 - Dây Co2"}, {"c": "DC022", "l": "DC022 - Bộ mở miệng"}, {"c": "DC023", "l": "DC023 - Dây nước ra của tán sỏi"}, {"c": "DC024", "l": "DC024 - Dây dẫn nước rửa ổ bụng"}, {"c": "DC025", "l": "DC025 - Pin khoan"}, {"c": "DC026", "l": "DC026 - Tua vít cầm tay"}, {"c": "DC027", "l": "DC027 - Ống nội khí quản"}, {"c": "DC028", "l": "DC028 - Đinh nội tủy"}, {"c": "DC029", "l": "DC029 - Dây kết nối bipolar"}, {"c": "DC030", "l": "DC030 - Dụng cụ nội soi tai-mũi-họng"}, {"c": "DC031", "l": "DC031 - Dụng cụ gây tê ngoài màn cứng"}, {"c": "DC032", "l": "DC032 - Dụng cụ cưa lắc"}, {"c": "DC033", "l": "DC033 - Dây sáng nội soi"}, {"c": "DC034", "l": "DC034 - Kìm bóc tách"}, {"c": "DC035", "l": "DC035 - Kéo metz"}, {"c": "DC036", "l": "DC036 - Bộ dây và casetter máy phaco"}, {"c": "DC037", "l": "DC037 - Dây thông tiểu"}, {"c": "DC038", "l": "DC038 - Túi đựng nước tiểu"}, {"c": "DC039", "l": "DC039 - Bộ ống hút"}, {"c": "DC040", "l": "DC040 - Bộ nong niệu đạo"}, {"c": "DC041", "l": "DC041 - Bộ nong thận tán sỏi qua da"}, {"c": "DC042", "l": "DC042 - Chỏm xương đùi nhân tạo"}, {"c": "DC043", "l": "DC043 - Dụng cụ B3"}, {"c": "DC044", "l": "DC044 - Dụng cụ Hãng BTD"}], "ds_do_vai": [{"c": "DV01", "l": "DV01 - Áo choàng mổ"}, {"c": "DV02", "l": "DV02 - Săng vải 1m6x1m8"}, {"c": "DV03", "l": "DV03 - Săng vải 1m8x2m"}, {"c": "DV04", "l": "DV04 - Săng lỗ"}, {"c": "DV05", "l": "DV05 - Khăn lau tay"}, {"c": "DV06", "l": "DV06 - Áo quần nhân viên"}], "ds_tinh_trang_giao": [{"c": "day_du", "l": "Đầy đủ"}, {"c": "thieu", "l": "Thiếu"}, {"c": "hu_hong", "l": "Hư hỏng"}], "ds_tinh_trang_nhan": [{"c": "day_du", "l": "Đầy đủ"}, {"c": "thieu", "l": "Thiếu"}, {"c": "hu_hong", "l": "Hư hỏng"}, {"c": "chua_tra", "l": "Chưa nhận/trả (để trống)"}], "ds_che_do_nhap": [{"c": "qr", "l": "1. Quét mã QR (Camera / Đầu đọc)"}, {"c": "thu_cong", "l": "2. Chọn & gõ tay (như cũ)"}]};
+var ACTIVE_TAB = "may_hap";
+var CART = [];
+var HTML5_QR = null;
+var CAM_RUNNING = false;
+var LAST_SCAN = { code: "", time: 0 };
+var ITEM_MAP = {};
+var SHIFT_TOP_CODES = ["DH001","DH002","DH003","DH004","DH005","DH006","DH007","DH008","DH009","DH010","DH011","DH012","DH013"];
+
+function buildItemMap() {
+  ["ds_do_hap", "ds_do_vai", "ds_dung_cu_plasma", "ds_lo_hap"].forEach(function(listName) {
+    (CATALOG[listName] || []).forEach(function(it) {
+      ITEM_MAP[it.c.toUpperCase()] = it;
+    });
+  });
+}
+buildItemMap();
+
+function getGasUrl() {
+  var saved = "";
+  try { saved = localStorage.getItem("cssd_gas_url") || ""; } catch(e) {}
+  return (saved || DEFAULT_GAS_URL || "").trim();
+}
+
+function initGasUrlFromQuery() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var apiParam = params.get("api");
+    if (apiParam && /^https:\/\/script\.google\.com\//i.test(apiParam.trim())) {
+      localStorage.setItem("cssd_gas_url", apiParam.trim());
+    }
+  } catch(e) {}
+  refreshUrlWarning();
+}
+
+function refreshUrlWarning() {
+  var url = getGasUrl();
+  document.getElementById("gasUrlInput").value = url;
+  var warn = document.getElementById("noUrlWarn");
+  if (warn) warn.style.display = url ? "none" : "block";
+}
+
+function toggleSettings(forceState) {
+  var card = document.getElementById("settingsCard");
+  var show = (typeof forceState === "boolean") ? forceState : card.classList.contains("hidden");
+  card.classList.toggle("hidden", !show);
+  if (show) document.getElementById("gasUrlInput").value = getGasUrl();
+}
+
+function saveGasUrl() {
+  var url = (document.getElementById("gasUrlInput").value || "").trim();
+  var st = document.getElementById("connStatus");
+  if (!url || !/^https:\/\/script\.google\.com\/.+\/exec/i.test(url)) {
+    st.style.color = "var(--err)";
+    st.textContent = "URL không hợp lệ (cần bắt đầu bằng https://script.google.com/... và kết thúc bằng /exec).";
+    return;
+  }
+  try { localStorage.setItem("cssd_gas_url", url); } catch(e) {}
+  refreshUrlWarning();
+  st.style.color = "var(--ok)";
+  st.textContent = "Đã lưu URL thành công!";
+}
+
+function testGasConnection() {
+  var url = (document.getElementById("gasUrlInput").value || "").trim() || getGasUrl();
+  var st = document.getElementById("connStatus");
+  if (!url) { st.style.color = "var(--err)"; st.textContent = "Vui lòng nhập URL trước."; return; }
+  st.style.color = "var(--muted)";
+  st.textContent = "Đang kiểm tra kết nối...";
+  fetch(url, { method: "GET", redirect: "follow" })
+    .then(function(r) { return r.text(); })
+    .then(function(txt) {
+      var data = JSON.parse(txt);
+      if (data && data.status === "OK") {
+        st.style.color = "var(--ok)";
+        st.textContent = "Kết nối thành công: " + (data.message || "OK");
+      } else {
+        st.style.color = "var(--err)";
+        st.textContent = "Phản hồi lạ: " + txt;
+      }
+    })
+    .catch(function(err) {
+      st.style.color = "var(--err)";
+      st.textContent = "Không kết nối được: " + err + " (Kiểm tra lại quyền Deploy: Anyone)";
+    });
+}
+
+function todayStr() {
+  var d = new Date();
+  var m = String(d.getMonth() + 1).padStart(2, "0");
+  var day = String(d.getDate()).padStart(2, "0");
+  return d.getFullYear() + "-" + m + "-" + day;
+}
+function nowTimeStr() {
+  var d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function unlockPin() {
+  var pin = (document.getElementById("pinInput").value || "").trim();
+  if (!pin) { document.getElementById("pinErr").textContent = "Vui lòng nhập mã PIN."; return; }
+  if (pin !== "CSSDQY17") { document.getElementById("pinErr").textContent = "Mã PIN chưa đúng."; return; }
+  if (document.getElementById("rememberPin").checked) {
+    try { localStorage.setItem("cssd_qr_pin", pin); } catch(e) {}
+  }
+  document.getElementById("pinCard").classList.add("hidden");
+  document.getElementById("appBody").classList.remove("hidden");
+  document.getElementById("footerBar").classList.remove("hidden");
+  refreshUrlWarning();
+  switchTab(ACTIVE_TAB);
+}
+
+initGasUrlFromQuery();
+(function initPin() {
+  try {
+    var saved = localStorage.getItem("cssd_qr_pin");
+    if (saved === "CSSDQY17") {
+      document.getElementById("pinInput").value = saved;
+      unlockPin();
+    }
+  } catch(e) {}
+})();
+
+function optionsHtml(listName, defaultVal) {
+  var arr = CATALOG[listName] || [];
+  return arr.map(function(o) {
+    var sel = (o.c === defaultVal) ? " selected" : "";
+    return "<option value=\"" + esc(o.c) + "\"" + sel + ">" + esc(o.l) + "</option>";
+  }).join("");
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function switchTab(tab) {
+  ACTIVE_TAB = tab;
+  document.querySelectorAll(".tab").forEach(function(b) {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+  });
+  renderHeaderFields();
+  refreshDatalist();
+  renderQuickChips();
+  CART = [];
+  renderCart();
+  hideBanner();
+}
+
+function renderQuickChips() {
+  var wrap = document.getElementById("quickChipsWrap");
+  var box = document.getElementById("quickChips");
+  var list = [];
+  if (ACTIVE_TAB === "may_hap" || ACTIVE_TAB === "giao_nhan_dung_cu") {
+    list = SHIFT_TOP_CODES.map(function(c) { return ITEM_MAP[c]; }).filter(Boolean);
+  } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
+    list = CATALOG["ds_do_vai"] || [];
+  }
+  if (!list.length) {
+    wrap.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  wrap.classList.remove("hidden");
+  box.innerHTML = list.map(function(it) {
+    var shortLbl = it.l.replace(/^[^-]+-\s*/, "");
+    return "<button type=\"button\" class=\"chip\" onclick=\"quickChipAdd('" + esc(it.c) + "')\">+ " + esc(it.c) + " · " + esc(shortLbl) + "</button>";
+  }).join("");
+}
+
+function quickChipAdd(code) {
+  var it = ITEM_MAP[code.toUpperCase()];
+  addOrIncrementCart(it ? it.c : code, it ? it.l : code, 1);
+  beepOk();
+  showToast("Đã thêm: " + code);
+}
+
+function renderHeaderFields() {
+  var el = document.getElementById("headerFields");
+  var d = todayStr();
+  var t = nowTimeStr();
+  if (ACTIVE_TAB === "may_hap") {
+    el.innerHTML =
+      "<div><label>Mã mẻ hấp *</label><input id=\"f_ma_me\" placeholder=\"Vd: 12M1505\"></div>" +
+      "<div><label>Ngày hấp *</label><input id=\"f_ngay_me\" type=\"date\" value=\"" + d + "\"></div>" +
+      "<div><label>Tên lò *</label><select id=\"f_lo_hap\">" + optionsHtml("ds_lo_hap", "lo_1") + "</select></div>" +
+      "<div><label>Kết quả mẻ *</label><select id=\"f_ket_qua_me\">" + optionsHtml("ds_ket_qua_me", "dat") + "</select></div>" +
+      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Giờ kết thúc *</label><input id=\"f_gio_ket_thuc\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Người bật lò</label><select id=\"f_nguoi_bat_lo\" onchange=\"toggleOther('f_nguoi_bat_lo','w_bat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_bat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_bat_lo_khac\" placeholder=\"Tên người bật lò\"></div></div>" +
+      "<div><label>Người tắt lò</label><select id=\"f_nguoi_tat_lo\" onchange=\"toggleOther('f_nguoi_tat_lo','w_tat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_tat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_tat_lo_khac\" placeholder=\"Tên người tắt lò\"></div></div>";
+  } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
+    el.innerHTML =
+      "<div><label>Mã giao nhận dụng cụ *</label><input id=\"f_ma_giao_dc\" placeholder=\"Vd: 12GN1506\"></div>" +
+      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dc\" type=\"date\" value=\"" + d + "\"></div>" +
+      "<div><label>Giờ giao *</label><input id=\"f_gio_giao_dc\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Giờ nhận/trả (nếu có)</label><input id=\"f_gio_nhan_tra_dc\" type=\"time\"></div>" +
+      "<div><label>Người giao</label><select id=\"f_nguoi_giao_dc\" onchange=\"toggleOther('f_nguoi_giao_dc','w_giao_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "huy") + "</select><div id=\"w_giao_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_giao_dc_khac\" placeholder=\"Tên người giao\"></div></div>" +
+      "<div><label>Người nhận *</label><select id=\"f_nguoi_nhan_dc\" onchange=\"toggleOther('f_nguoi_nhan_dc','w_nhan_khac')\">" + optionsHtml("ds_nguoi_nhan", "thao") + "</select><div id=\"w_nhan_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_nhan_dc_khac\" placeholder=\"Tên người nhận\"></div></div>" +
+      "<div><label>Khoa/Phòng *</label><select id=\"f_khoa_phong_dc\" onchange=\"toggleOther('f_khoa_phong_dc','w_khoa_khac')\">" + optionsHtml("ds_khoa_phong", "B5") + "</select><div id=\"w_khoa_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_khoa_phong_dc_khac\" placeholder=\"Tên Khoa/Phòng\"></div></div>" +
+      "<div><label>Ghi chú phiếu</label><input id=\"f_ghi_chu_phieu_dc\" placeholder=\"Tùy chọn\"></div>";
+  } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
+    el.innerHTML =
+      "<div><label>Mã giao nhận đồ vải *</label><input id=\"f_ma_giao_dv\" placeholder=\"Vd: 12GN16\"></div>" +
+      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dv\" type=\"date\" value=\"" + d + "\"></div>";
+  } else {
+    el.innerHTML =
+      "<div><label>Mã hấp Plasma *</label><input id=\"f_ma_hap_plasma\" placeholder=\"Vd: 12S1502\"></div>" +
+      "<div><label>Ngày hấp Plasma *</label><input id=\"f_ngay_plasma\" type=\"date\" value=\"" + d + "\"></div>" +
+      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau_plasma\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Giờ kết thúc *</label><input id=\"f_gio_ket_thuc_plasma\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Chỉ thị hóa học *</label><select id=\"f_chi_thi_plasma\">" + optionsHtml("ds_chi_thi_plasma", "chuyen_mau_dung") + "</select></div>";
+  }
+}
+
+function toggleOther(selId, wrapId) {
+  var v = document.getElementById(selId).value;
+  document.getElementById(wrapId).classList.toggle("hidden", v !== "khac");
+}
+
+function fillNowTime() {
+  var t = nowTimeStr();
+  ["f_gio_bat_dau","f_gio_ket_thuc","f_gio_giao_dc","f_gio_bat_dau_plasma","f_gio_ket_thuc_plasma"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.value = t;
+  });
+  showToast("Đã cập nhật giờ hiện tại: " + t);
+}
+
+function currentListKey() {
+  if (ACTIVE_TAB === "giao_nhan_do_vai") return "ds_do_vai";
+  if (ACTIVE_TAB === "hap_plasma") return "ds_dung_cu_plasma";
+  return "ds_do_hap";
+}
+
+function refreshDatalist() {
+  var dl = document.getElementById("itemDatalist");
+  var arr = CATALOG[currentListKey()] || [];
+  dl.innerHTML = arr.map(function(it) {
+    return "<option value=\"" + esc(it.c) + "\">" + esc(it.l) + "</option>";
+  }).join("");
+}
+
+function beepOk() {
+  try {
+    if (navigator.vibrate) navigator.vibrate(70);
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    var ctx = new Ctx();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 1040;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    setTimeout(function() { osc.stop(); ctx.close(); }, 95);
+  } catch(e) {}
+}
+
+function showToast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(function() { t.style.display = "none"; }, 2200);
+}
+
+function toggleCamera() {
+  if (CAM_RUNNING) { stopCamera(); return; }
+  if (window.location.protocol === "file:") {
+    showBanner(false, "Trình duyệt chặn camera khi mở trực tiếp file://. Hãy đẩy lên GitHub Pages (https://) để quét bằng camera điện thoại.");
+    return;
+  }
+  if (typeof Html5Qrcode === "undefined") {
+    showToast("Không tải được thư viện camera. Hãy kiểm tra mạng hoặc dùng đầu đọc USB.");
+    return;
+  }
+  document.getElementById("scannerContainer").classList.remove("hidden");
+  document.getElementById("camStateBadge").textContent = "Đang khởi động camera...";
+  HTML5_QR = new Html5Qrcode("qr-reader");
+  HTML5_QR.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 230, height: 230 } },
+    function(decodedText) { onQrScanned(decodedText, true); },
+    function() {}
+  ).then(function() {
+    CAM_RUNNING = true;
+    document.getElementById("btnStartCam").textContent = "Tắt Camera";
+    document.getElementById("camStateBadge").textContent = "Camera đang quét...";
+  }).catch(function(err) {
+    document.getElementById("scannerContainer").classList.add("hidden");
+    document.getElementById("camStateBadge").textContent = "Không mở được camera";
+    showToast("Lỗi camera: " + err);
+  });
+}
+
+function stopCamera() {
+  if (!HTML5_QR || !CAM_RUNNING) return;
+  HTML5_QR.stop().then(function() {
+    CAM_RUNNING = false;
+    document.getElementById("scannerContainer").classList.add("hidden");
+    document.getElementById("btnStartCam").textContent = "Bật Camera quét QR";
+    document.getElementById("camStateBadge").textContent = "Camera đang tắt";
+  }).catch(function() {});
+}
+
+function focusManualScan() {
+  var inp = document.getElementById("quickScanInput");
+  inp.focus();
+  showToast("Sẵn sàng nhận mã từ đầu đọc QR USB/Bluetooth");
+}
+
+document.getElementById("quickScanInput").addEventListener("keydown", function(e) {
+  if (e.key === "Enter") { e.preventDefault(); handleQuickInputAdd(); }
+});
+
+function handleQuickInputAdd() {
+  var inp = document.getElementById("quickScanInput");
+  var raw = (inp.value || "").trim();
+  if (!raw) return;
+  onQrScanned(raw, false);
+  inp.value = "";
+  inp.focus();
+}
+
+function resolveSingleItem(clean) {
+  var upper = clean.toUpperCase();
+  var found = ITEM_MAP[upper];
+  if (!found) {
+    var list = CATALOG[currentListKey()] || [];
+    var q = clean.toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].c.toLowerCase() === q || list[i].l.toLowerCase().indexOf(q) !== -1) {
+        found = list[i];
+        break;
+      }
+    }
+  }
+  var itemCode = found ? found.c : (/^(dh|dc|dv)\d+$/i.test(clean) ? upper : clean);
+  var itemLabel = found ? found.l : itemCode;
+  return { code: itemCode, label: itemLabel };
+}
+
+function onQrScanned(rawText, fromCamera) {
+  var raw = String(rawText || "").trim();
+  if (!raw) return;
+  var now = Date.now();
+  if (fromCamera && LAST_SCAN.code === raw && (now - LAST_SCAN.time) < 1500) {
+    return;
+  }
+  LAST_SCAN = { code: raw, time: now };
+  beepOk();
+
+  if (/^combo:/i.test(raw)) {
+    var parts = raw.slice(6).split(/[,;\s]+/).filter(Boolean);
+    var added = 0;
+    parts.forEach(function(part) {
+      var m = part.match(/^(.+?)[x*](\d+)$/i);
+      var codePart = m ? m[1].trim() : part.trim();
+      var qtyPart = m ? Math.max(1, parseInt(m[2], 10) || 1) : 1;
+      var resolved = resolveSingleItem(codePart);
+      addOrIncrementCart(resolved.code, resolved.label, qtyPart);
+      added++;
+    });
+    showToast("Đã nạp Combo " + added + " món!");
+    return;
+  }
+  if (/^me:/i.test(raw)) {
+    var m = raw.slice(3).trim();
+    var f = document.getElementById("f_ma_me");
+    if (f) { f.value = m; showToast("Đã điền Mã mẻ: " + m); return; }
+  }
+  if (/^gn:/i.test(raw)) {
+    var g = raw.slice(3).trim();
+    var fg = document.getElementById("f_ma_giao_dc") || document.getElementById("f_ma_giao_dv");
+    if (fg) { fg.value = g; showToast("Đã điền Mã giao: " + g); return; }
+  }
+  if (/^pl:/i.test(raw)) {
+    var p = raw.slice(3).trim();
+    var fp = document.getElementById("f_ma_hap_plasma");
+    if (fp) { fp.value = p; showToast("Đã điền Mã Plasma: " + p); return; }
+  }
+  var clean = raw.replace(/^(cssd|item|lo):/i, "").trim();
+  if (clean.indexOf(" - ") > 0) {
+    var left = clean.slice(0, clean.indexOf(" - ")).trim();
+    if (left && left.indexOf(" ") === -1) clean = left;
+  }
+  if (/^lo_[123]$/i.test(clean)) {
+    var fl = document.getElementById("f_lo_hap");
+    if (fl) { fl.value = clean.toLowerCase(); showToast("Đã chọn Lò: " + clean.toLowerCase()); return; }
+  }
+
+  var res = resolveSingleItem(clean);
+  addOrIncrementCart(res.code, res.label, 1);
+  showToast("Đã quét: " + res.code);
+}
+
+function addOrIncrementCart(code, label, qtyDelta) {
+  var delta = Math.max(1, parseInt(qtyDelta, 10) || 1);
+  for (var i = 0; i < CART.length; i++) {
+    if (CART[i].code.toUpperCase() === code.toUpperCase()) {
+      CART[i].qty += delta;
+      renderCart();
+      return;
+    }
+  }
+  CART.unshift({ code: code, label: label, qty: delta, tt_giao: "day_du", tt_nhan: "day_du", ghi_chu: "" });
+  renderCart();
+}
+
+function clearCart() {
+  if (!CART.length) return;
+  CART = [];
+  renderCart();
+}
+
+function changeQty(idx, delta) {
+  CART[idx].qty = Math.max(1, (parseInt(CART[idx].qty, 10) || 1) + delta);
+  renderCart();
+}
+function setQty(idx, val) {
+  CART[idx].qty = Math.max(1, parseInt(val, 10) || 1);
+  updateFooterCounts();
+}
+function removeCart(idx) {
+  CART.splice(idx, 1);
+  renderCart();
+}
+
+function updateFooterCounts() {
+  var total = CART.reduce(function(s, it) { return s + (parseInt(it.qty, 10) || 1); }, 0);
+  document.getElementById("cartCount").textContent = CART.length;
+  document.getElementById("totalQtyText").textContent = total;
+}
+
+function renderCart() {
+  var el = document.getElementById("cartList");
+  updateFooterCounts();
+  if (!CART.length) {
+    el.innerHTML = "<div class=\"muted\">Chưa có vật tư/dụng cụ nào. Hãy bật camera, chạm nút nhanh hoặc gõ mã ở trên.</div>";
+    return;
+  }
+  el.innerHTML = CART.map(function(it, idx) {
+    var extra = "";
+    if (ACTIVE_TAB === "giao_nhan_dung_cu") {
+      extra =
+        "<div class=\"grid grid-2\" style=\"margin-top:8px;\">" +
+        "<div><label>TT khi giao</label><select onchange=\"CART[" + idx + "].tt_giao=this.value\">" + optionsHtml("ds_tinh_trang_giao", it.tt_giao) + "</select></div>" +
+        "<div><label>TT nhận/trả</label><select onchange=\"CART[" + idx + "].tt_nhan=this.value\">" + optionsHtml("ds_tinh_trang_nhan", it.tt_nhan) + "</select></div>" +
+        "</div>" +
+        "<div style=\"margin-top:6px;\"><input value=\"" + esc(it.ghi_chu) + "\" placeholder=\"Ghi chú dụng cụ...\" oninput=\"CART[" + idx + "].ghi_chu=this.value\"></div>";
+    } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
+      extra = "<div style=\"margin-top:6px;\"><input value=\"" + esc(it.ghi_chu) + "\" placeholder=\"Ghi chú đồ vải...\" oninput=\"CART[" + idx + "].ghi_chu=this.value\"></div>";
+    }
+    return "<div class=\"cart-item\">" +
+      "<div class=\"cart-head\">" +
+        "<div><span class=\"cart-code\">" + esc(it.code) + "</span><span class=\"cart-title\">" + esc(it.label) + "</span></div>" +
+        "<button type=\"button\" class=\"btn btn-danger\" onclick=\"removeCart(" + idx + ")\">Xóa</button>" +
+      "</div>" +
+      "<div class=\"qty-ctrl\">" +
+        "<span class=\"muted\" style=\"margin-right:4px;\">Số lượng:</span>" +
+        "<button type=\"button\" class=\"qty-btn\" onclick=\"changeQty(" + idx + ",-1)\">−</button>" +
+        "<input class=\"qty-val\" type=\"number\" min=\"1\" value=\"" + it.qty + "\" oninput=\"setQty(" + idx + ",this.value)\">" +
+        "<button type=\"button\" class=\"qty-btn\" onclick=\"changeQty(" + idx + ",1)\">+</button>" +
+      "</div>" +
+      extra +
+    "</div>";
+  }).join("");
+}
+
+function val(id) {
+  var el = document.getElementById(id);
+  return el ? String(el.value || "").trim() : "";
+}
+function hideBanner() { document.getElementById("statusBanner").style.display = "none"; }
+function showBanner(ok, msg) {
+  var b = document.getElementById("statusBanner");
+  b.className = "status-banner " + (ok ? "status-ok" : "status-err");
+  b.textContent = msg;
+  b.style.display = "block";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function buildPayload() {
+  var p = {
+    _source: "github_pages",
+    _id: "ghp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+    ma_pin: val("pinInput") || "CSSDQY17",
+    loai_nhat_ky: ACTIVE_TAB
+  };
+  if (ACTIVE_TAB === "may_hap") {
+    p.ma_me = val("f_ma_me");
+    p.ngay_me = val("f_ngay_me");
+    p.lo_hap = val("f_lo_hap");
+    p.ket_qua_me = val("f_ket_qua_me");
+    p.gio_bat_dau = val("f_gio_bat_dau");
+    p.gio_ket_thuc = val("f_gio_ket_thuc");
+    p.nguoi_bat_lo = val("f_nguoi_bat_lo");
+    p.nguoi_bat_lo_khac = val("f_nguoi_bat_lo_khac");
+    p.nguoi_tat_lo = val("f_nguoi_tat_lo");
+    p.nguoi_tat_lo_khac = val("f_nguoi_tat_lo_khac");
+    p.ds_do_hap = CART.slice().reverse().map(function(it) { return { ma_do_hap: it.code, so_luong_dh: it.qty }; });
+  } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
+    p.ma_giao_dc = val("f_ma_giao_dc");
+    p.ngay_giao_dc = val("f_ngay_giao_dc");
+    p.gio_giao_dc = val("f_gio_giao_dc");
+    p.gio_nhan_tra_dc = val("f_gio_nhan_tra_dc");
+    p.nguoi_giao_dc = val("f_nguoi_giao_dc");
+    p.nguoi_giao_dc_khac = val("f_nguoi_giao_dc_khac");
+    p.nguoi_nhan_dc = val("f_nguoi_nhan_dc");
+    p.nguoi_nhan_dc_khac = val("f_nguoi_nhan_dc_khac");
+    p.khoa_phong_dc = val("f_khoa_phong_dc");
+    p.khoa_phong_dc_khac = val("f_khoa_phong_dc_khac");
+    p.ghi_chu_phieu_dc = val("f_ghi_chu_phieu_dc");
+    p.ds_dung_cu_gn = CART.slice().reverse().map(function(it) {
+      return { ma_dung_cu_gn: it.code, so_luong_gn_dc: it.qty, tinh_trang_giao: it.tt_giao, tinh_trang_nhan: it.tt_nhan, ghi_chu_gn_dc: it.ghi_chu };
+    });
+  } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
+    p.ma_giao_dv = val("f_ma_giao_dv");
+    p.ngay_giao_dv = val("f_ngay_giao_dv");
+    p.ds_do_vai = CART.slice().reverse().map(function(it) {
+      return { ma_do_vai: it.code, so_luong_dv: it.qty, ghi_chu_dv: it.ghi_chu };
+    });
+  } else {
+    p.ma_hap_plasma = val("f_ma_hap_plasma");
+    p.ngay_plasma = val("f_ngay_plasma");
+    p.gio_bat_dau_plasma = val("f_gio_bat_dau_plasma");
+    p.gio_ket_thuc_plasma = val("f_gio_ket_thuc_plasma");
+    p.chi_thi_plasma = val("f_chi_thi_plasma");
+    p.ds_plasma = CART.slice().reverse().map(function(it) {
+      return { ma_dung_cu_plasma: it.code, so_luong_plasma: it.qty };
+    });
+  }
+  return p;
+}
+
+function submitForm() {
+  hideBanner();
+  var gasUrl = getGasUrl();
+  if (!gasUrl) {
+    toggleSettings(true);
+    showBanner(false, "Bạn chưa nhập URL Apps Script (/exec). Hãy dán URL vào ô Kết nối Sheet rồi bấm Lưu.");
+    return;
+  }
+  if (!CART.length) {
+    showBanner(false, "Vui lòng quét hoặc thêm ít nhất 1 dụng cụ/vật tư.");
+    return;
+  }
+  var payload = buildPayload();
+  var btn = document.getElementById("btnSubmit");
+  btn.disabled = true;
+  btn.textContent = "Đang gửi vào Sheet...";
+
+  // Dùng text/plain để tránh CORS preflight OPTIONS khi gọi Google Apps Script từ GitHub Pages
+  fetch(gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload),
+    redirect: "follow"
+  })
+  .then(function(r) { return r.text(); })
+  .then(function(txt) {
+    btn.disabled = false;
+    btn.textContent = "Gửi vào Google Sheet";
+    var res = JSON.parse(txt);
+    if (res && res.status === "OK") {
+      showBanner(true, "Thành công! Đã ghi " + res.rows_written + " dòng vào nhật ký (" + res.loai_nhat_ky + ").");
+      CART = [];
+      renderCart();
+    } else {
+      showBanner(false, "Không ghi được: " + (res && res.message ? res.message : txt));
+    }
+  })
+  .catch(function(err) {
+    btn.disabled = false;
+    btn.textContent = "Gửi vào Google Sheet";
+    showBanner(false, "Lỗi gửi dữ liệu: " + (err && err.message ? err.message : err));
+  });
+}
+</script>
+</body>
+</html>
