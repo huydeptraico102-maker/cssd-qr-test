@@ -13,7 +13,6 @@
   .topbar { background:var(--primary); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(0,0,0,.15); gap:8px; }
   .topbar h1 { margin:0; font-size:16px; font-weight:700; }
   .top-actions { display:flex; align-items:center; gap:6px; }
-  .badge { background:rgba(255,255,255,.22); padding:3px 8px; border-radius:99px; font-size:11px; font-weight:600; white-space:nowrap; }
   .btn-top { background:rgba(255,255,255,.2); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; text-decoration:none; }
   .wrap { max-width:760px; margin:0 auto; padding:12px; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
@@ -27,13 +26,15 @@
   label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:4px; }
   input, select, textarea { width:100%; padding:10px 11px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fff; color:var(--text); }
   input:focus, select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(26,115,232,.18); }
+  .input-group { display:flex; gap:6px; align-items:center; }
+  .input-group input { flex:1; }
   .btn { border:none; border-radius:10px; padding:11px 14px; font-size:14px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
   .btn-primary { background:var(--primary); color:#fff; }
   .btn-primary:hover { background:var(--primary-dark); }
   .btn-success { background:var(--ok); color:#fff; }
   .btn-outline { background:#fff; border:1px solid var(--border); color:var(--text); }
   .btn-danger { background:#fce8e6; color:var(--err); padding:6px 10px; font-size:13px; }
-  .btn-sm { padding:7px 10px; font-size:13px; border-radius:8px; }
+  .btn-sm { padding:7px 10px; font-size:13px; border-radius:8px; white-space:nowrap; }
   .btn:disabled { opacity:.55; cursor:not-allowed; }
   .scanner-box { border:2px dashed #9aa0a6; border-radius:12px; overflow:hidden; background:#000; min-height:48px; margin-top:8px; }
   #qr-reader { width:100%; }
@@ -59,6 +60,7 @@
   .hidden { display:none !important; }
   .row-inline { display:flex; gap:8px; align-items:center; }
   .muted { color:var(--muted); font-size:12px; }
+  .dur-pill { display:inline-block; background:#e6f4ea; color:#137333; font-size:11px; font-weight:700; padding:1px 6px; border-radius:99px; margin-left:4px; }
 </style>
 </head>
 <body>
@@ -72,7 +74,6 @@
 <div id="toast" class="toast"></div>
 
 <div class="wrap">
-  <!-- CÀI ĐẶT KẾT NỐI GOOGLE APPS SCRIPT -->
   <div id="settingsCard" class="card hidden">
     <h2>Kết nối Google Sheet (Apps Script URL)</h2>
     <div class="grid">
@@ -90,7 +91,6 @@
     </div>
   </div>
 
-  <!-- MÀN HÌNH MỞ KHÓA PIN -->
   <div id="pinCard" class="card">
     <h2>Mở khóa biểu mẫu CSSD</h2>
     <div class="grid">
@@ -106,7 +106,6 @@
     </div>
   </div>
 
-  <!-- THÂN ỨNG DỤNG -->
   <div id="appBody" class="hidden">
     <div id="noUrlWarn" class="status-banner status-warn" style="display:none;">
       Chưa cấu hình URL Google Apps Script. Hãy bấm <b>"Kết nối Sheet"</b> ở góc trên để dán link <code>/exec</code> trước khi gửi dữ liệu.
@@ -121,7 +120,7 @@
     </div>
 
     <div class="card">
-      <h2>Thông tin chung <button type="button" class="btn btn-outline btn-sm" onclick="fillNowTime()">Giờ hiện tại</button></h2>
+      <h2>Thông tin chung <button type="button" class="btn btn-outline btn-sm" onclick="fillNowTime()">Lấy giờ hiện tại</button></h2>
       <div id="headerFields" class="grid grid-2"></div>
     </div>
 
@@ -172,6 +171,15 @@ var CAM_RUNNING = false;
 var LAST_SCAN = { code: "", time: 0 };
 var ITEM_MAP = {};
 var SHIFT_TOP_CODES = ["DH001","DH002","DH003","DH004","DH005","DH006","DH007","DH008","DH009","DH010","DH011","DH012","DH013"];
+var AUTO_CODE_ACTIVE = true;
+var NEXT_CODES_CACHE = {}; // keyed by dateStr -> { may_hap, giao_nhan_dung_cu, giao_nhan_do_vai, hap_plasma }
+
+var LO_DURATIONS = {
+  lo_1: { mins: 80, label: "+1h20'" },
+  lo_2: { mins: 70, label: "+1h10'" },
+  lo_3: { mins: 60, label: "+1h" },
+  plasma: { mins: 70, label: "+1h10'" }
+};
 
 function buildItemMap() {
   ["ds_do_hap", "ds_do_vai", "ds_dung_cu_plasma", "ds_lo_hap"].forEach(function(listName) {
@@ -181,6 +189,117 @@ function buildItemMap() {
   });
 }
 buildItemMap();
+
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function nowTimeStr() {
+  var d = new Date();
+  return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+}
+
+function addMinutesToTime(hhmm, minsToAdd) {
+  var m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "";
+  var total = (parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + minsToAdd) % 1440;
+  if (total < 0) total += 1440;
+  return pad2(Math.floor(total / 60)) + ":" + pad2(total % 60);
+}
+
+function updateEndTimeAuto() {
+  if (ACTIVE_TAB === "may_hap") {
+    var lo = val("f_lo_hap") || "lo_1";
+    var start = val("f_gio_bat_dau");
+    var cfg = LO_DURATIONS[lo] || LO_DURATIONS.lo_1;
+    var endEl = document.getElementById("f_gio_ket_thuc");
+    var badgeEl = document.getElementById("endDurBadge");
+    if (badgeEl) badgeEl.textContent = cfg.label;
+    if (endEl && start) {
+      endEl.value = addMinutesToTime(start, cfg.mins);
+    }
+  } else if (ACTIVE_TAB === "hap_plasma") {
+    var pStart = val("f_gio_bat_dau_plasma");
+    var pEndEl = document.getElementById("f_gio_ket_thuc_plasma");
+    var pBadge = document.getElementById("endDurBadgePlasma");
+    if (pBadge) pBadge.textContent = LO_DURATIONS.plasma.label;
+    if (pEndEl && pStart) {
+      pEndEl.value = addMinutesToTime(pStart, LO_DURATIONS.plasma.mins);
+    }
+  }
+}
+
+function buildLocalFallbackCode(tab, dateStr) {
+  var m = String(dateStr || todayStr()).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  var mm = m ? m[2] : pad2(new Date().getMonth() + 1);
+  var dd = m ? m[3] : pad2(new Date().getDate());
+  var tag = (tab === "may_hap") ? "M" : (tab === "hap_plasma" ? "S" : "GN");
+  return mm + tag + dd + "01";
+}
+
+function activeCodeInputId() {
+  if (ACTIVE_TAB === "may_hap") return "f_ma_me";
+  if (ACTIVE_TAB === "giao_nhan_dung_cu") return "f_ma_giao_dc";
+  if (ACTIVE_TAB === "giao_nhan_do_vai") return "f_ma_giao_dv";
+  return "f_ma_hap_plasma";
+}
+
+function activeDateInputId() {
+  if (ACTIVE_TAB === "may_hap") return "f_ngay_me";
+  if (ACTIVE_TAB === "giao_nhan_dung_cu") return "f_ngay_giao_dc";
+  if (ACTIVE_TAB === "giao_nhan_do_vai") return "f_ngay_giao_dv";
+  return "f_ngay_plasma";
+}
+
+function applyAutoCodeFromCache(force) {
+  if (!force && !AUTO_CODE_ACTIVE) return;
+  var codeEl = document.getElementById(activeCodeInputId());
+  if (!codeEl) return;
+  var dateStr = val(activeDateInputId()) || todayStr();
+  var cached = NEXT_CODES_CACHE[dateStr];
+  codeEl.value = (cached && cached[ACTIVE_TAB]) ? cached[ACTIVE_TAB] : buildLocalFallbackCode(ACTIVE_TAB, dateStr);
+  AUTO_CODE_ACTIVE = true;
+}
+
+function fetchNextCodesFromSheet(forceApply) {
+  var gasUrl = getGasUrl();
+  var dateStr = val(activeDateInputId()) || todayStr();
+  if (!gasUrl) {
+    applyAutoCodeFromCache(forceApply);
+    return;
+  }
+  var sep = (gasUrl.indexOf("?") === -1) ? "?" : "&";
+  var url = gasUrl + sep + "mode=next_codes&date=" + encodeURIComponent(dateStr);
+  fetch(url, { method: "GET", redirect: "follow" })
+    .then(function(r) { return r.text(); })
+    .then(function(txt) {
+      var data = JSON.parse(txt);
+      if (data && data.status === "OK" && data.codes) {
+        NEXT_CODES_CACHE[dateStr] = data.codes;
+        applyAutoCodeFromCache(forceApply);
+      }
+    })
+    .catch(function() {});
+}
+
+function onManualCodeEdited() {
+  AUTO_CODE_ACTIVE = false;
+}
+
+function onDateChanged() {
+  AUTO_CODE_ACTIVE = true;
+  applyAutoCodeFromCache(true);
+  fetchNextCodesFromSheet(true);
+}
+
+function refreshAutoCodeButton() {
+  AUTO_CODE_ACTIVE = true;
+  applyAutoCodeFromCache(true);
+  fetchNextCodesFromSheet(true);
+  showToast("Đang cập nhật STT mã mới nhất từ Sheet...");
+}
 
 function getGasUrl() {
   var saved = "";
@@ -225,6 +344,7 @@ function saveGasUrl() {
   refreshUrlWarning();
   st.style.color = "var(--ok)";
   st.textContent = "Đã lưu URL thành công!";
+  fetchNextCodesFromSheet(true);
 }
 
 function testGasConnection() {
@@ -249,17 +369,6 @@ function testGasConnection() {
       st.style.color = "var(--err)";
       st.textContent = "Không kết nối được: " + err + " (Kiểm tra lại quyền Deploy: Anyone)";
     });
-}
-
-function todayStr() {
-  var d = new Date();
-  var m = String(d.getMonth() + 1).padStart(2, "0");
-  var day = String(d.getDate()).padStart(2, "0");
-  return d.getFullYear() + "-" + m + "-" + day;
-}
-function nowTimeStr() {
-  var d = new Date();
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 }
 
 function unlockPin() {
@@ -301,10 +410,14 @@ function esc(s) {
 
 function switchTab(tab) {
   ACTIVE_TAB = tab;
+  AUTO_CODE_ACTIVE = true;
   document.querySelectorAll(".tab").forEach(function(b) {
     b.classList.toggle("active", b.getAttribute("data-tab") === tab);
   });
   renderHeaderFields();
+  updateEndTimeAuto();
+  applyAutoCodeFromCache(true);
+  fetchNextCodesFromSheet(false);
   refreshDatalist();
   renderQuickChips();
   CART = [];
@@ -346,18 +459,18 @@ function renderHeaderFields() {
   var t = nowTimeStr();
   if (ACTIVE_TAB === "may_hap") {
     el.innerHTML =
-      "<div><label>Mã mẻ hấp *</label><input id=\"f_ma_me\" placeholder=\"Vd: 12M1505\"></div>" +
-      "<div><label>Ngày hấp *</label><input id=\"f_ngay_me\" type=\"date\" value=\"" + d + "\"></div>" +
-      "<div><label>Tên lò *</label><select id=\"f_lo_hap\">" + optionsHtml("ds_lo_hap", "lo_1") + "</select></div>" +
+      "<div><label>Mã mẻ hấp (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_me\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12M1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
+      "<div><label>Ngày hấp *</label><input id=\"f_ngay_me\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>" +
+      "<div><label>Tên lò *</label><select id=\"f_lo_hap\" onchange=\"updateEndTimeAuto()\">" + optionsHtml("ds_lo_hap", "lo_1") + "</select></div>" +
       "<div><label>Kết quả mẻ *</label><select id=\"f_ket_qua_me\">" + optionsHtml("ds_ket_qua_me", "dat") + "</select></div>" +
-      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau\" type=\"time\" value=\"" + t + "\"></div>" +
-      "<div><label>Giờ kết thúc *</label><input id=\"f_gio_ket_thuc\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau\" type=\"time\" value=\"" + t + "\" oninput=\"updateEndTimeAuto()\" onchange=\"updateEndTimeAuto()\"></div>" +
+      "<div><label>Giờ kết thúc * <span id=\"endDurBadge\" class=\"dur-pill\">+1h20'</span></label><input id=\"f_gio_ket_thuc\" type=\"time\" value=\"" + t + "\"></div>" +
       "<div><label>Người bật lò</label><select id=\"f_nguoi_bat_lo\" onchange=\"toggleOther('f_nguoi_bat_lo','w_bat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_bat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_bat_lo_khac\" placeholder=\"Tên người bật lò\"></div></div>" +
       "<div><label>Người tắt lò</label><select id=\"f_nguoi_tat_lo\" onchange=\"toggleOther('f_nguoi_tat_lo','w_tat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_tat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_tat_lo_khac\" placeholder=\"Tên người tắt lò\"></div></div>";
   } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
     el.innerHTML =
-      "<div><label>Mã giao nhận dụng cụ *</label><input id=\"f_ma_giao_dc\" placeholder=\"Vd: 12GN1506\"></div>" +
-      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dc\" type=\"date\" value=\"" + d + "\"></div>" +
+      "<div><label>Mã giao nhận dụng cụ (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_giao_dc\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12GN1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
+      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dc\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>" +
       "<div><label>Giờ giao *</label><input id=\"f_gio_giao_dc\" type=\"time\" value=\"" + t + "\"></div>" +
       "<div><label>Giờ nhận/trả (nếu có)</label><input id=\"f_gio_nhan_tra_dc\" type=\"time\"></div>" +
       "<div><label>Người giao</label><select id=\"f_nguoi_giao_dc\" onchange=\"toggleOther('f_nguoi_giao_dc','w_giao_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "huy") + "</select><div id=\"w_giao_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_giao_dc_khac\" placeholder=\"Tên người giao\"></div></div>" +
@@ -366,14 +479,14 @@ function renderHeaderFields() {
       "<div><label>Ghi chú phiếu</label><input id=\"f_ghi_chu_phieu_dc\" placeholder=\"Tùy chọn\"></div>";
   } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
     el.innerHTML =
-      "<div><label>Mã giao nhận đồ vải *</label><input id=\"f_ma_giao_dv\" placeholder=\"Vd: 12GN16\"></div>" +
-      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dv\" type=\"date\" value=\"" + d + "\"></div>";
+      "<div><label>Mã giao nhận đồ vải (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_giao_dv\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12GN1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
+      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dv\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>";
   } else {
     el.innerHTML =
-      "<div><label>Mã hấp Plasma *</label><input id=\"f_ma_hap_plasma\" placeholder=\"Vd: 12S1502\"></div>" +
-      "<div><label>Ngày hấp Plasma *</label><input id=\"f_ngay_plasma\" type=\"date\" value=\"" + d + "\"></div>" +
-      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau_plasma\" type=\"time\" value=\"" + t + "\"></div>" +
-      "<div><label>Giờ kết thúc *</label><input id=\"f_gio_ket_thuc_plasma\" type=\"time\" value=\"" + t + "\"></div>" +
+      "<div><label>Mã hấp Plasma (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_hap_plasma\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12S1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
+      "<div><label>Ngày hấp Plasma *</label><input id=\"f_ngay_plasma\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>" +
+      "<div><label>Giờ bắt đầu *</label><input id=\"f_gio_bat_dau_plasma\" type=\"time\" value=\"" + t + "\" oninput=\"updateEndTimeAuto()\" onchange=\"updateEndTimeAuto()\"></div>" +
+      "<div><label>Giờ kết thúc * <span id=\"endDurBadgePlasma\" class=\"dur-pill\">+1h10'</span></label><input id=\"f_gio_ket_thuc_plasma\" type=\"time\" value=\"" + t + "\"></div>" +
       "<div><label>Chỉ thị hóa học *</label><select id=\"f_chi_thi_plasma\">" + optionsHtml("ds_chi_thi_plasma", "chuyen_mau_dung") + "</select></div>";
   }
 }
@@ -385,11 +498,12 @@ function toggleOther(selId, wrapId) {
 
 function fillNowTime() {
   var t = nowTimeStr();
-  ["f_gio_bat_dau","f_gio_ket_thuc","f_gio_giao_dc","f_gio_bat_dau_plasma","f_gio_ket_thuc_plasma"].forEach(function(id) {
+  ["f_gio_bat_dau","f_gio_giao_dc","f_gio_bat_dau_plasma"].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.value = t;
   });
-  showToast("Đã cập nhật giờ hiện tại: " + t);
+  updateEndTimeAuto();
+  showToast("Đã lấy giờ bắt đầu " + t + " & tự tính giờ kết thúc!");
 }
 
 function currentListKey() {
@@ -434,7 +548,7 @@ function showToast(msg) {
 function toggleCamera() {
   if (CAM_RUNNING) { stopCamera(); return; }
   if (window.location.protocol === "file:") {
-    showBanner(false, "Trình duyệt chặn camera khi mở trực tiếp file://. Hãy đẩy lên GitHub Pages (https://) để quét bằng camera điện thoại.");
+    showBanner(false, "Trình duyệt chặn camera khi mở trực tiếp file://. Hãy mở link GitHub Pages (https://).");
     return;
   }
   if (typeof Html5Qrcode === "undefined") {
@@ -534,17 +648,17 @@ function onQrScanned(rawText, fromCamera) {
   if (/^me:/i.test(raw)) {
     var m = raw.slice(3).trim();
     var f = document.getElementById("f_ma_me");
-    if (f) { f.value = m; showToast("Đã điền Mã mẻ: " + m); return; }
+    if (f) { f.value = m; AUTO_CODE_ACTIVE = false; showToast("Đã điền Mã mẻ: " + m); return; }
   }
   if (/^gn:/i.test(raw)) {
     var g = raw.slice(3).trim();
     var fg = document.getElementById("f_ma_giao_dc") || document.getElementById("f_ma_giao_dv");
-    if (fg) { fg.value = g; showToast("Đã điền Mã giao: " + g); return; }
+    if (fg) { fg.value = g; AUTO_CODE_ACTIVE = false; showToast("Đã điền Mã giao: " + g); return; }
   }
   if (/^pl:/i.test(raw)) {
     var p = raw.slice(3).trim();
     var fp = document.getElementById("f_ma_hap_plasma");
-    if (fp) { fp.value = p; showToast("Đã điền Mã Plasma: " + p); return; }
+    if (fp) { fp.value = p; AUTO_CODE_ACTIVE = false; showToast("Đã điền Mã Plasma: " + p); return; }
   }
   var clean = raw.replace(/^(cssd|item|lo):/i, "").trim();
   if (clean.indexOf(" - ") > 0) {
@@ -553,7 +667,12 @@ function onQrScanned(rawText, fromCamera) {
   }
   if (/^lo_[123]$/i.test(clean)) {
     var fl = document.getElementById("f_lo_hap");
-    if (fl) { fl.value = clean.toLowerCase(); showToast("Đã chọn Lò: " + clean.toLowerCase()); return; }
+    if (fl) {
+      fl.value = clean.toLowerCase();
+      updateEndTimeAuto();
+      showToast("Đã chọn Lò: " + clean.toLowerCase());
+      return;
+    }
   }
 
   var res = resolveSingleItem(clean);
@@ -650,12 +769,13 @@ function showBanner(ok, msg) {
 function buildPayload() {
   var p = {
     _source: "github_pages",
+    _auto_code: AUTO_CODE_ACTIVE,
     _id: "ghp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
     ma_pin: val("pinInput") || "CSSDQY17",
     loai_nhat_ky: ACTIVE_TAB
   };
   if (ACTIVE_TAB === "may_hap") {
-    p.ma_me = val("f_ma_me");
+    p.ma_me = val("f_ma_me") || "AUTO";
     p.ngay_me = val("f_ngay_me");
     p.lo_hap = val("f_lo_hap");
     p.ket_qua_me = val("f_ket_qua_me");
@@ -667,7 +787,7 @@ function buildPayload() {
     p.nguoi_tat_lo_khac = val("f_nguoi_tat_lo_khac");
     p.ds_do_hap = CART.slice().reverse().map(function(it) { return { ma_do_hap: it.code, so_luong_dh: it.qty }; });
   } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
-    p.ma_giao_dc = val("f_ma_giao_dc");
+    p.ma_giao_dc = val("f_ma_giao_dc") || "AUTO";
     p.ngay_giao_dc = val("f_ngay_giao_dc");
     p.gio_giao_dc = val("f_gio_giao_dc");
     p.gio_nhan_tra_dc = val("f_gio_nhan_tra_dc");
@@ -682,13 +802,13 @@ function buildPayload() {
       return { ma_dung_cu_gn: it.code, so_luong_gn_dc: it.qty, tinh_trang_giao: it.tt_giao, tinh_trang_nhan: it.tt_nhan, ghi_chu_gn_dc: it.ghi_chu };
     });
   } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
-    p.ma_giao_dv = val("f_ma_giao_dv");
+    p.ma_giao_dv = val("f_ma_giao_dv") || "AUTO";
     p.ngay_giao_dv = val("f_ngay_giao_dv");
     p.ds_do_vai = CART.slice().reverse().map(function(it) {
       return { ma_do_vai: it.code, so_luong_dv: it.qty, ghi_chu_dv: it.ghi_chu };
     });
   } else {
-    p.ma_hap_plasma = val("f_ma_hap_plasma");
+    p.ma_hap_plasma = val("f_ma_hap_plasma") || "AUTO";
     p.ngay_plasma = val("f_ngay_plasma");
     p.gio_bat_dau_plasma = val("f_gio_bat_dau_plasma");
     p.gio_ket_thuc_plasma = val("f_gio_ket_thuc_plasma");
@@ -717,7 +837,6 @@ function submitForm() {
   btn.disabled = true;
   btn.textContent = "Đang gửi vào Sheet...";
 
-  // Dùng text/plain để tránh CORS preflight OPTIONS khi gọi Google Apps Script từ GitHub Pages
   fetch(gasUrl, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -730,9 +849,17 @@ function submitForm() {
     btn.textContent = "Gửi vào Google Sheet";
     var res = JSON.parse(txt);
     if (res && res.status === "OK") {
-      showBanner(true, "Thành công! Đã ghi " + res.rows_written + " dòng vào nhật ký (" + res.loai_nhat_ky + ").");
+      var codeMsg = res.assigned_code ? ("Mã " + res.assigned_code + " — ") : "";
+      showBanner(true, "Thành công! " + codeMsg + "Đã ghi " + res.rows_written + " dòng vào nhật ký (" + res.loai_nhat_ky + ").");
       CART = [];
       renderCart();
+      var dateStr = val(activeDateInputId()) || todayStr();
+      if (res.next_codes) {
+        NEXT_CODES_CACHE[dateStr] = res.next_codes;
+      }
+      AUTO_CODE_ACTIVE = true;
+      applyAutoCodeFromCache(true);
+      fillNowTime();
     } else {
       showBanner(false, "Không ghi được: " + (res && res.message ? res.message : txt));
     }
