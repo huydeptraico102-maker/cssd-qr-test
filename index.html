@@ -100,12 +100,12 @@
     <div class="grid">
       <div>
         <label for="pinInput">Mã PIN nội bộ</label>
-        <input id="pinInput" type="password" placeholder="Nhập mã PIN (vd: CSSDQY17)" autocomplete="off">
+        <input id="pinInput" type="password" placeholder="Nhập mã PIN nội bộ" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockPin();}">
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer;">
         <input id="rememberPin" type="checkbox" checked style="width:auto;"> Ghi nhớ PIN trên thiết bị này
       </label>
-      <button class="btn btn-primary" onclick="unlockPin()">Mở khóa</button>
+      <button id="btnUnlock" type="button" class="btn btn-primary" onclick="unlockPin()">Mở khóa</button>
       <div id="pinErr" class="muted" style="color:var(--err);"></div>
     </div>
   </div>
@@ -290,7 +290,8 @@ function fetchNextCodesFromSheet(forceApply) {
     return;
   }
   var sep = (gasUrl.indexOf("?") === -1) ? "?" : "&";
-  var url = gasUrl + sep + "mode=next_codes&date=" + encodeURIComponent(dateStr);
+  var pin = getActivePin();
+  var url = gasUrl + sep + "mode=next_codes&date=" + encodeURIComponent(dateStr) + "&pin=" + encodeURIComponent(pin);
   fetch(url, { method: "GET", redirect: "follow" })
     .then(function(r) { return r.text(); })
     .then(function(txt) {
@@ -309,7 +310,8 @@ function fetchPendingReturns() {
   if (!gasUrl) return;
   if (sel) sel.innerHTML = "<option value=\"\">Đang tải phiếu chờ trả từ Sheet...</option>";
   var sep = (gasUrl.indexOf("?") === -1) ? "?" : "&";
-  fetch(gasUrl + sep + "mode=pending_returns", { method: "GET", redirect: "follow" })
+  var pin = getActivePin();
+  fetch(gasUrl + sep + "mode=pending_returns&pin=" + encodeURIComponent(pin), { method: "GET", redirect: "follow" })
     .then(function(r) { return r.text(); })
     .then(function(txt) {
       var data = JSON.parse(txt);
@@ -484,27 +486,63 @@ function testGasConnection() {
     });
 }
 
-function unlockPin() {
+var ACTIVE_PIN = "";
+function getActivePin() {
+  return ACTIVE_PIN || val("pinInput");
+}
+
+function unlockPin(isAuto) {
   var pin = (document.getElementById("pinInput").value || "").trim();
-  if (!pin) { document.getElementById("pinErr").textContent = "Vui lòng nhập mã PIN."; return; }
-  if (pin !== "CSSDQY17") { document.getElementById("pinErr").textContent = "Mã PIN chưa đúng."; return; }
-  if (document.getElementById("rememberPin").checked) {
-    try { localStorage.setItem("cssd_qr_pin", pin); } catch(e) {}
+  var errEl = document.getElementById("pinErr");
+  var btn = document.getElementById("btnUnlock");
+  errEl.textContent = "";
+  if (!pin) { errEl.textContent = "Vui lòng nhập mã PIN."; return; }
+
+  var gasUrl = getGasUrl();
+  if (!gasUrl) {
+    errEl.textContent = "Chưa có URL Google Apps Script. Hãy bấm 'Kết nối Sheet' ở góc trên để cài URL trước.";
+    return;
   }
-  document.getElementById("pinCard").classList.add("hidden");
-  document.getElementById("appBody").classList.remove("hidden");
-  document.getElementById("footerBar").classList.remove("hidden");
-  refreshUrlWarning();
-  switchTab(ACTIVE_TAB);
+
+  if (btn) { btn.disabled = true; btn.textContent = "Đang kiểm tra PIN..."; }
+  var sep = (gasUrl.indexOf("?") === -1) ? "?" : "&";
+  fetch(gasUrl + sep + "mode=verify_pin&pin=" + encodeURIComponent(pin), { method: "GET", redirect: "follow" })
+    .then(function(r) { return r.text(); })
+    .then(function(txt) {
+      if (btn) { btn.disabled = false; btn.textContent = "Mở khóa"; }
+      var res = JSON.parse(txt);
+      if (res && res.status === "OK") {
+        ACTIVE_PIN = pin;
+        if (document.getElementById("rememberPin").checked) {
+          try { localStorage.setItem("cssd_qr_pin", pin); } catch(e) {}
+        } else {
+          try { localStorage.removeItem("cssd_qr_pin"); } catch(e) {}
+        }
+        document.getElementById("pinCard").classList.add("hidden");
+        document.getElementById("appBody").classList.remove("hidden");
+        document.getElementById("footerBar").classList.remove("hidden");
+        refreshUrlWarning();
+        switchTab(ACTIVE_TAB);
+      } else {
+        try { localStorage.removeItem("cssd_qr_pin"); } catch(e) {}
+        if (!isAuto) {
+          errEl.textContent = (res && res.message) ? res.message : "Mã PIN không đúng!";
+        }
+      }
+    })
+    .catch(function(err) {
+      if (btn) { btn.disabled = false; btn.textContent = "Mở khóa"; }
+      errEl.textContent = "Không kiểm tra được PIN (lỗi kết nối Sheet): " + err;
+    });
 }
 
 initGasUrlFromQuery();
 (function initPin() {
   try {
     var saved = localStorage.getItem("cssd_qr_pin");
-    if (saved === "CSSDQY17") {
+    if (saved) {
       document.getElementById("pinInput").value = saved;
-      unlockPin();
+      unlockPin(true);
     }
   } catch(e) {}
 })();
@@ -948,7 +986,7 @@ function buildPayload() {
     _source: "github_pages",
     _auto_code: AUTO_CODE_ACTIVE,
     _id: "ghp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
-    ma_pin: val("pinInput") || "CSSDQY17",
+    ma_pin: getActivePin(),
     loai_nhat_ky: ACTIVE_TAB
   };
   if (ACTIVE_TAB === "may_hap") {
