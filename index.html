@@ -21,13 +21,16 @@
   @media (min-width:600px) { .tabs { grid-template-columns:repeat(4,1fr); } }
   .tab { border:1px solid var(--border); background:#fff; padding:10px 8px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:center; color:var(--text); }
   .tab.active { background:#e8f0fe; border-color:var(--primary); color:var(--primary-dark); }
+  .submode-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .submode-btn { border:1px solid var(--border); background:#fff; padding:9px 8px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; text-align:center; color:var(--muted); }
+  .submode-btn.active { background:#e6f4ea; border-color:var(--ok); color:#137333; }
   .grid { display:grid; grid-template-columns:1fr; gap:10px; }
   @media (min-width:560px) { .grid-2 { grid-template-columns:1fr 1fr; } }
   label { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:4px; }
   input, select, textarea { width:100%; padding:10px 11px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fff; color:var(--text); }
   input:focus, select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 2px rgba(26,115,232,.18); }
   .input-group { display:flex; gap:6px; align-items:center; }
-  .input-group input { flex:1; }
+  .input-group input, .input-group select { flex:1; }
   .btn { border:none; border-radius:10px; padding:11px 14px; font-size:14px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
   .btn-primary { background:var(--primary); color:#fff; }
   .btn-primary:hover { background:var(--primary-dark); }
@@ -61,6 +64,7 @@
   .row-inline { display:flex; gap:8px; align-items:center; }
   .muted { color:var(--muted); font-size:12px; }
   .dur-pill { display:inline-block; background:#e6f4ea; color:#137333; font-size:11px; font-weight:700; padding:1px 6px; border-radius:99px; margin-left:4px; }
+  .info-box { background:#f1f6fe; border:1px solid #c6dafc; border-radius:8px; padding:9px 11px; font-size:13px; color:#174ea6; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -119,12 +123,21 @@
       <button class="tab" data-tab="hap_plasma" onclick="switchTab('hap_plasma')">4. Hấp Plasma</button>
     </div>
 
-    <div class="card">
-      <h2>Thông tin chung <button type="button" class="btn btn-outline btn-sm" onclick="fillNowTime()">Lấy giờ hiện tại</button></h2>
-      <div id="headerFields" class="grid grid-2"></div>
+    <!-- CHỌN BƯỚC GIAO ĐI / NHẬN-TRẢ VỀ RIÊNG CHO TAB 2 -->
+    <div id="dcSubmodeBar" class="submode-bar hidden">
+      <button type="button" id="btnModeDeliver" class="submode-btn active" onclick="switchDcMode('deliver')">Giao đi (Phiếu mới)</button>
+      <button type="button" id="btnModeReturn" class="submode-btn" onclick="switchDcMode('return')">Nhận / Trả về (Điền giờ trả)</button>
     </div>
 
     <div class="card">
+      <h2>
+        <span id="headerTitle">Thông tin chung</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillNowTime()">Lấy giờ hiện tại</button>
+      </h2>
+      <div id="headerFields" class="grid grid-2"></div>
+    </div>
+
+    <div id="scanCard" class="card">
       <h2>Quét mã QR / Chọn nhanh <span id="camStateBadge" class="muted">Camera đang tắt</span></h2>
       <div class="row-inline" style="flex-wrap:wrap;">
         <button id="btnStartCam" type="button" class="btn btn-primary" onclick="toggleCamera()">Bật Camera quét QR</button>
@@ -146,7 +159,10 @@
     </div>
 
     <div class="card">
-      <h2>Danh sách đã quét (<span id="cartCount">0</span> dòng) <button type="button" class="btn btn-outline btn-sm" onclick="clearCart()">Xóa hết</button></h2>
+      <h2>
+        <span id="cartTitle">Danh sách đã quét (<span id="cartCount">0</span> dòng)</span>
+        <button id="btnClearCart" type="button" class="btn btn-outline btn-sm" onclick="clearCart()">Xóa hết</button>
+      </h2>
       <div id="cartList"><div class="muted">Chưa có vật tư/dụng cụ nào. Hãy bật camera, chạm nút nhanh hoặc gõ mã ở trên.</div></div>
     </div>
   </div>
@@ -154,25 +170,27 @@
 
 <div id="footerBar" class="footer-bar hidden">
   <div class="footer-inner">
-    <div style="flex:1;font-size:13px;"><b id="totalQtyText">0</b> món sẽ được ghi</div>
+    <div style="flex:1;font-size:13px;" id="footerSummary"><b id="totalQtyText">0</b> món sẽ được ghi</div>
     <button id="btnSubmit" type="button" class="btn btn-success" style="min-width:170px;" onclick="submitForm()">Gửi vào Google Sheet</button>
   </div>
 </div>
 
 <script>
-// Bạn có thể dán cứng URL Web App Apps Script vào đây trước khi đẩy lên GitHub:
 var DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxdwQhfuzuF3NdrqWUoun8zQncnVItMtFkD3jp7nVL7pzHS3h-kgVU81Mk9mN8kK510/exec";
 
 var CATALOG = {"ds_nhat_ky": [{"c": "may_hap", "l": "1. Nhật ký vận hành máy hấp"}, {"c": "giao_nhan_dung_cu", "l": "2. Nhật ký giao nhận dụng cụ"}, {"c": "giao_nhan_do_vai", "l": "3. Nhật ký giao nhận đồ vải"}, {"c": "hap_plasma", "l": "4. Nhật ký hấp plasma"}], "ds_lo_hap": [{"c": "lo_1", "l": "Lò 1"}, {"c": "lo_2", "l": "Lò 2"}, {"c": "lo_3", "l": "Lò 3"}], "ds_nguoi_van_hanh": [{"c": "nguoi_truc", "l": "Người trực"}, {"c": "ha", "l": "Hà"}, {"c": "huy", "l": "Huy"}, {"c": "khac", "l": "Người khác (tự nhập)"}], "ds_nguoi_nhan": [{"c": "thao", "l": "Thảo"}, {"c": "yen", "l": "Yến"}, {"c": "thuy", "l": "Thúy"}, {"c": "duong", "l": "Dương"}, {"c": "tram", "l": "Trâm"}, {"c": "nhien", "l": "Nhiên"}, {"c": "tin", "l": "Tín"}, {"c": "huong", "l": "Hương"}, {"c": "dung", "l": "Dũng"}, {"c": "thanh", "l": "Thành"}, {"c": "hang", "l": "Hãng"}, {"c": "ha", "l": "Hà"}, {"c": "nguoi_truc", "l": "Người trực"}, {"c": "A3", "l": "A3"}, {"c": "A14", "l": "A14"}, {"c": "B1", "l": "B1"}, {"c": "B3", "l": "B3"}, {"c": "B9", "l": "B9"}, {"c": "B11", "l": "B11"}, {"c": "khac", "l": "Người khác (tự nhập)"}], "ds_ket_qua_me": [{"c": "dat", "l": "Đạt"}, {"c": "khong_dat", "l": "Không đạt"}], "ds_khoa_phong": [{"c": "A3", "l": "A3"}, {"c": "A14", "l": "A14"}, {"c": "B1", "l": "B1"}, {"c": "B3", "l": "B3"}, {"c": "B5", "l": "B5"}, {"c": "B9", "l": "B9"}, {"c": "B11", "l": "B11"}, {"c": "khac", "l": "Khoa/Phòng khác (tự nhập)"}], "ds_chi_thi_plasma": [{"c": "chuyen_mau_dung", "l": "Chuyển màu đúng"}, {"c": "chuyen_khong_deu", "l": "Chuyển không đều"}, {"c": "khong_chuyen_mau", "l": "Không chuyển màu"}], "ds_do_hap": [{"c": "DH001", "l": "DH001 - Gói săng"}, {"c": "DH002", "l": "DH002 - Gói áo choàng"}, {"c": "DH003", "l": "DH003 - Hộp săng bổ sung"}, {"c": "DH004", "l": "DH004 - Hộp áo bổ sung"}, {"c": "DH005", "l": "DH005 - Gói áo quần"}, {"c": "DH006", "l": "DH006 - Khay gây mê"}, {"c": "DH007", "l": "DH007 - Khay tê tủy"}, {"c": "DH008", "l": "DH008 - Dây điện đốt"}, {"c": "DH009", "l": "DH009 - Dây hút"}, {"c": "DH010", "l": "DH010 - Thun vô trùng"}, {"c": "DH011", "l": "DH011 - Bộ tô chén"}, {"c": "DH012", "l": "DH012 - Bộ chụp đèn"}, {"c": "DH013", "l": "DH013 - Gói kìm"}, {"c": "DH014", "l": "DH014 - Gói khoan"}, {"c": "DH015", "l": "DH015 - Bộ bổ sung A"}, {"c": "DH016", "l": "DH016 - Bộ bổ sung B"}, {"c": "DH017", "l": "DH017 - Bộ chi trên 1"}, {"c": "DH018", "l": "DH018 - Bộ chi trên 2"}, {"c": "DH019", "l": "DH019 - Bộ chi dưới 1"}, {"c": "DH020", "l": "DH020 - Bộ chi dưới 2"}, {"c": "DH021", "l": "DH021 - Bộ tiểu phẫu"}, {"c": "DH022", "l": "DH022 - Bộ bụng 1"}, {"c": "DH023", "l": "DH023 - Bộ bụng 2"}, {"c": "DH024", "l": "DH024 - Bộ bụng 3"}, {"c": "DH025", "l": "DH025 - Bộ bụng 4"}, {"c": "DH026", "l": "DH026 - Bộ bụng 5"}, {"c": "DH027", "l": "DH027 - Bộ Amydal"}, {"c": "DH028", "l": "DH028 - Bộ vách ngăn"}, {"c": "DH029", "l": "DH029 - Bộ xương chũm"}, {"c": "DH030", "l": "DH030 - Bộ mắt tổng hợp"}, {"c": "DH031", "l": "DH031 - Dụng cụ bổ sung mắt"}, {"c": "DH032", "l": "DH032 - Bộ mắt đại phẫu"}, {"c": "DH033", "l": "DH033 - Bộ mắt phaco"}, {"c": "DH034", "l": "DH034 - Bộ Răng - Hàm - Mặt"}, {"c": "DH035", "l": "DH035 - Bộ phẫu thuật hàm mặt"}, {"c": "DH036", "l": "DH036 - Bộ trĩ"}, {"c": "DH037", "l": "DH037 - Bộ ruột thừa"}, {"c": "DH038", "l": "DH038 - Bộ thoát vị"}, {"c": "DH039", "l": "DH039 - Bộ nội soi"}, {"c": "DH040", "l": "DH040 - Bộ ngực"}, {"c": "DH041", "l": "DH041 - Bộ mạch máu"}, {"c": "DH042", "l": "DH042 - Bộ nội soi tử cung"}, {"c": "DH043", "l": "DH043 - Bộ mở khí quản"}, {"c": "DH044", "l": "DH044 - Bộ chọc dò ổ bụng"}, {"c": "DH045", "l": "DH045 - Bộ troca"}, {"c": "DH046", "l": "DH046 - Bộ bổ sung chấn thương"}, {"c": "DH047", "l": "DH047 - Bộ cắt đoạn"}, {"c": "DH048", "l": "DH048 - Bộ cột sống"}, {"c": "DH049", "l": "DH049 - Bộ sọ não"}, {"c": "DH050", "l": "DH050 - Bộ dây chằng khớp gối"}, {"c": "DH051", "l": "DH051 - Bộ vi phẫu"}, {"c": "DH052", "l": "DH052 - Bộ sụn chêm"}, {"c": "DH053", "l": "DH053 - Bộ vén não"}, {"c": "DH054", "l": "DH054 - Bộ cột sống IQlife"}, {"c": "DH055", "l": "DH055 - Hộp khoan"}, {"c": "DH056", "l": "DH056 - Hộp khoan mới"}, {"c": "DH057", "l": "DH057 - Hộp đầu khoan"}, {"c": "DH058", "l": "DH058 - Dung cụ khoa A14"}, {"c": "DH059", "l": "DH059 - Dụng cụ khoa B3"}, {"c": "DH060", "l": "DH060 - Hộp mét"}, {"c": "DH061", "l": "DH061 - Hãng BMS - khớp háng"}, {"c": "DH062", "l": "DH062 - Bộ decal"}, {"c": "DH063", "l": "DH063 - Hộp gạc bụng hấp"}, {"c": "DH064", "l": "DH064 - Bộ nội soi BTD"}, {"c": "DH065", "l": "DH065 - Bộ dây chằng BTD"}, {"c": "DH066", "l": "DH066 - Dụng cụ khoa B11"}, {"c": "DH067", "l": "DH067 - Hộp khoan B8"}, {"c": "DH068", "l": "DH068 - Hộp vít"}, {"c": "DH069", "l": "DH069 - Bộ gama"}, {"c": "DH070", "l": "DH070 - Bộ đinh nội tủy"}, {"c": "DH071", "l": "DH071 - Dụng cụ khoa A3"}, {"c": "DH072", "l": "DH072 - Bộ cột sống Việt Tường"}, {"c": "DH073", "l": "DH073 - Kìm"}, {"c": "DH074", "l": "DH074 - Hộp pin"}, {"c": "DH075", "l": "DH075 - Dụng cụ khoa B1"}, {"c": "DH076", "l": "DH076 - Hộp nẹp"}, {"c": "DH077", "l": "DH077 - Bộ mắt"}, {"c": "DH078", "l": "DH078 - Hộp bông"}, {"c": "DH079", "l": "DH079 - Bộ lấy ĐNT"}, {"c": "DH080", "l": "DH080 - Dụng cụ khoa A11"}, {"c": "DH081", "l": "DH081 - Bộ nội soi My Tâm"}, {"c": "DH082", "l": "DH082 - Pin khoan"}, {"c": "DH083", "l": "DH083 - Hộp săng lỗ"}, {"c": "DH084", "l": "DH084 - Bộ khớp háng Việt Tường"}, {"c": "DH085", "l": "DH085 - Dao phá da"}, {"c": "DH086", "l": "DH086 - Gói tuyến tiền liệt"}, {"c": "DH087", "l": "DH087 - Hộp khoan B"}, {"c": "DH088", "l": "DH088 - Hộp mét bụng nội soi"}, {"c": "DH089", "l": "DH089 - Dụng cụ khoa B9"}, {"c": "DH090", "l": "DH090 - Bộ cột sống IDMED"}, {"c": "DH091", "l": "DH091 - Gói ĐNT"}, {"c": "DH092", "l": "DH092 - Bộ khớp háng TVT"}, {"c": "DH093", "l": "DH093 - Tua vít cầm tay"}, {"c": "DH094", "l": "DH094 - Máy cưa lắc"}, {"c": "DH095", "l": "DH095 - Máy ghim da"}, {"c": "DH096", "l": "DH096 - Xốp đen"}, {"c": "DH097", "l": "DH097 - Khoan sọ não"}, {"c": "DH098", "l": "DH098 - Mũi mài khoan sọ não"}, {"c": "DH099", "l": "DH099 - Mũi khoan mới"}, {"c": "DH100", "l": "DH100 - Đĩa cột sống Việt Tường"}, {"c": "DH101", "l": "DH101 - Hộp kim"}, {"c": "DH102", "l": "DH102 - Bộ nội soi khớp gối"}, {"c": "DH103", "l": "DH103 - Khoan cứng khoan mềm"}, {"c": "DH104", "l": "DH104 - Bộ nong niệu đạo"}, {"c": "DH105", "l": "DH105 - Bộ nong thận tán sỏi qua da"}], "ds_dung_cu_plasma": [{"c": "DC001", "l": "DC001 - Dây điện đốt"}, {"c": "DC002", "l": "DC002 - Dây hút"}, {"c": "DC003", "l": "DC003 - Máy ghim da"}, {"c": "DC004", "l": "DC004 - Dây nội soi tai - mũi - họng"}, {"c": "DC005", "l": "DC005 - Dây nội soi khớp gối, vai"}, {"c": "DC006", "l": "DC006 - Dây nội soi tán sỏi"}, {"c": "DC007", "l": "DC007 - Kẹp cầm máu lưỡng cực (Bipolar)"}, {"c": "DC008", "l": "DC008 - Dụng cụ nội soi ổ bụng"}, {"c": "DC009", "l": "DC009 - Dây đốt + dây Co2"}, {"c": "DC010", "l": "DC010 - Dây hút nhớt"}, {"c": "DC011", "l": "DC011 - Dao phá da"}, {"c": "DC012", "l": "DC012 - Dụng cụ B9"}, {"c": "DC013", "l": "DC013 - Dụng cụ A3"}, {"c": "DC014", "l": "DC014 - Dụng cụ nội soi dây chằng khớp gối"}, {"c": "DC015", "l": "DC015 - Kìm"}, {"c": "DC016", "l": "DC016 - Hộp cầu đốt động mạch"}, {"c": "DC017", "l": "DC017 - Đinh vít"}, {"c": "DC018", "l": "DC018 - Ống thông luồng kim"}, {"c": "DC019", "l": "DC019 - Xốp đen"}, {"c": "DC020", "l": "DC020 - Dây đặt stent khí quản"}, {"c": "DC021", "l": "DC021 - Dây Co2"}, {"c": "DC022", "l": "DC022 - Bộ mở miệng"}, {"c": "DC023", "l": "DC023 - Dây nước ra của tán sỏi"}, {"c": "DC024", "l": "DC024 - Dây dẫn nước rửa ổ bụng"}, {"c": "DC025", "l": "DC025 - Pin khoan"}, {"c": "DC026", "l": "DC026 - Tua vít cầm tay"}, {"c": "DC027", "l": "DC027 - Ống nội khí quản"}, {"c": "DC028", "l": "DC028 - Đinh nội tủy"}, {"c": "DC029", "l": "DC029 - Dây kết nối bipolar"}, {"c": "DC030", "l": "DC030 - Dụng cụ nội soi tai-mũi-họng"}, {"c": "DC031", "l": "DC031 - Dụng cụ gây tê ngoài màn cứng"}, {"c": "DC032", "l": "DC032 - Dụng cụ cưa lắc"}, {"c": "DC033", "l": "DC033 - Dây sáng nội soi"}, {"c": "DC034", "l": "DC034 - Kìm bóc tách"}, {"c": "DC035", "l": "DC035 - Kéo metz"}, {"c": "DC036", "l": "DC036 - Bộ dây và casetter máy phaco"}, {"c": "DC037", "l": "DC037 - Dây thông tiểu"}, {"c": "DC038", "l": "DC038 - Túi đựng nước tiểu"}, {"c": "DC039", "l": "DC039 - Bộ ống hút"}, {"c": "DC040", "l": "DC040 - Bộ nong niệu đạo"}, {"c": "DC041", "l": "DC041 - Bộ nong thận tán sỏi qua da"}, {"c": "DC042", "l": "DC042 - Chỏm xương đùi nhân tạo"}, {"c": "DC043", "l": "DC043 - Dụng cụ B3"}, {"c": "DC044", "l": "DC044 - Dụng cụ Hãng BTD"}], "ds_do_vai": [{"c": "DV01", "l": "DV01 - Áo choàng mổ"}, {"c": "DV02", "l": "DV02 - Săng vải 1m6x1m8"}, {"c": "DV03", "l": "DV03 - Săng vải 1m8x2m"}, {"c": "DV04", "l": "DV04 - Săng lỗ"}, {"c": "DV05", "l": "DV05 - Khăn lau tay"}, {"c": "DV06", "l": "DV06 - Áo quần nhân viên"}], "ds_tinh_trang_giao": [{"c": "day_du", "l": "Đầy đủ"}, {"c": "thieu", "l": "Thiếu"}, {"c": "hu_hong", "l": "Hư hỏng"}], "ds_tinh_trang_nhan": [{"c": "day_du", "l": "Đầy đủ"}, {"c": "thieu", "l": "Thiếu"}, {"c": "hu_hong", "l": "Hư hỏng"}, {"c": "chua_tra", "l": "Chưa nhận/trả (để trống)"}], "ds_che_do_nhap": [{"c": "qr", "l": "1. Quét mã QR (Camera / Đầu đọc)"}, {"c": "thu_cong", "l": "2. Chọn & gõ tay (như cũ)"}]};
 var ACTIVE_TAB = "may_hap";
+var DC_MODE = "deliver"; // "deliver" | "return"
 var CART = [];
+var PENDING_RETURNS = [];
+var SELECTED_RETURN = null;
 var HTML5_QR = null;
 var CAM_RUNNING = false;
 var LAST_SCAN = { code: "", time: 0 };
 var ITEM_MAP = {};
 var SHIFT_TOP_CODES = ["DH001","DH002","DH003","DH004","DH005","DH006","DH007","DH008","DH009","DH010","DH011","DH012","DH013"];
 var AUTO_CODE_ACTIVE = true;
-var NEXT_CODES_CACHE = {}; // keyed by dateStr -> { may_hap, giao_nhan_dung_cu, giao_nhan_do_vai, hap_plasma }
+var NEXT_CODES_CACHE = {};
 
 var LO_DURATIONS = {
   lo_1: { mins: 80, label: "+1h20'" },
@@ -254,6 +272,7 @@ function activeDateInputId() {
 }
 
 function applyAutoCodeFromCache(force) {
+  if (ACTIVE_TAB === "giao_nhan_dung_cu" && DC_MODE === "return") return;
   if (!force && !AUTO_CODE_ACTIVE) return;
   var codeEl = document.getElementById(activeCodeInputId());
   if (!codeEl) return;
@@ -282,6 +301,100 @@ function fetchNextCodesFromSheet(forceApply) {
       }
     })
     .catch(function() {});
+}
+
+function fetchPendingReturns() {
+  var gasUrl = getGasUrl();
+  var sel = document.getElementById("f_pending_select");
+  if (!gasUrl) return;
+  if (sel) sel.innerHTML = "<option value=\"\">Đang tải phiếu chờ trả từ Sheet...</option>";
+  var sep = (gasUrl.indexOf("?") === -1) ? "?" : "&";
+  fetch(gasUrl + sep + "mode=pending_returns", { method: "GET", redirect: "follow" })
+    .then(function(r) { return r.text(); })
+    .then(function(txt) {
+      var data = JSON.parse(txt);
+      if (data && data.status === "OK") {
+        PENDING_RETURNS = data.pending || [];
+        renderPendingSelect();
+      } else {
+        if (sel) sel.innerHTML = "<option value=\"\">Không tải được danh sách chờ trả</option>";
+      }
+    })
+    .catch(function() {
+      if (sel) sel.innerHTML = "<option value=\"\">Lỗi kết nối khi tải DS chờ trả</option>";
+    });
+}
+
+function renderPendingSelect() {
+  var sel = document.getElementById("f_pending_select");
+  if (!sel) return;
+  if (!PENDING_RETURNS.length) {
+    sel.innerHTML = "<option value=\"\">Không có phiếu nào đang chờ trả</option>";
+    SELECTED_RETURN = null;
+    CART = [];
+    renderReturnInfo();
+    renderCart();
+    return;
+  }
+  var prevCode = SELECTED_RETURN ? SELECTED_RETURN.ma_giao : "";
+  sel.innerHTML = "<option value=\"\">-- Chọn phiếu đang chờ trả (" + PENDING_RETURNS.length + ") --</option>" +
+    PENDING_RETURNS.map(function(p) {
+      var lbl = p.ma_giao + " · " + (p.khoa_phong || "?") + " · " + (p.nguoi_nhan || "?") + " (" + (p.gio_giao || p.ngay || "") + " - " + p.items.length + " món)";
+      return "<option value=\"" + esc(p.ma_giao) + "\">" + esc(lbl) + "</option>";
+    }).join("");
+  if (prevCode) {
+    sel.value = prevCode;
+  } else if (PENDING_RETURNS.length === 1) {
+    sel.value = PENDING_RETURNS[0].ma_giao;
+  }
+  onPendingReturnSelected();
+}
+
+function onPendingReturnSelected() {
+  var code = val("f_pending_select");
+  SELECTED_RETURN = null;
+  for (var i = 0; i < PENDING_RETURNS.length; i++) {
+    if (PENDING_RETURNS[i].ma_giao.toUpperCase() === code.toUpperCase()) {
+      SELECTED_RETURN = PENDING_RETURNS[i];
+      break;
+    }
+  }
+  renderReturnInfo();
+  if (!SELECTED_RETURN) {
+    CART = [];
+    renderCart();
+    return;
+  }
+  var noteEl = document.getElementById("f_ghi_chu_tra_phieu");
+  if (noteEl) noteEl.value = SELECTED_RETURN.ghi_chu || "";
+  CART = SELECTED_RETURN.items.map(function(it) {
+    return {
+      code: it.ma_dung_cu,
+      label: it.ten_dung_cu ? (it.ma_dung_cu + " - " + it.ten_dung_cu) : it.ma_dung_cu,
+      qty: it.so_luong || 1,
+      tt_giao: it.tinh_trang_giao || "Đầy đủ",
+      tt_nhan: "day_du",
+      ghi_chu: it.ghi_chu || ""
+    };
+  });
+  renderCart();
+}
+
+function renderReturnInfo() {
+  var box = document.getElementById("pendingInfoBox");
+  if (!box) return;
+  if (!SELECTED_RETURN) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+  box.classList.remove("hidden");
+  box.innerHTML =
+    "<b>Phiếu:</b> " + esc(SELECTED_RETURN.ma_giao) +
+    " | <b>Ngày:</b> " + esc(SELECTED_RETURN.ngay) +
+    " | <b>Giờ giao:</b> " + esc(SELECTED_RETURN.gio_giao) +
+    " | <b>Khoa:</b> " + esc(SELECTED_RETURN.khoa_phong) +
+    " | <b>Người nhận:</b> " + esc(SELECTED_RETURN.nguoi_nhan);
 }
 
 function onManualCodeEdited() {
@@ -408,21 +521,51 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
+function switchDcMode(mode) {
+  DC_MODE = mode;
+  document.getElementById("btnModeDeliver").classList.toggle("active", mode === "deliver");
+  document.getElementById("btnModeReturn").classList.toggle("active", mode === "return");
+  SELECTED_RETURN = null;
+  CART = [];
+  renderTabContent();
+}
+
 function switchTab(tab) {
   ACTIVE_TAB = tab;
   AUTO_CODE_ACTIVE = true;
+  if (tab !== "giao_nhan_dung_cu") DC_MODE = "deliver";
   document.querySelectorAll(".tab").forEach(function(b) {
     b.classList.toggle("active", b.getAttribute("data-tab") === tab);
   });
+  document.getElementById("dcSubmodeBar").classList.toggle("hidden", tab !== "giao_nhan_dung_cu");
+  if (tab === "giao_nhan_dung_cu") {
+    document.getElementById("btnModeDeliver").classList.toggle("active", DC_MODE === "deliver");
+    document.getElementById("btnModeReturn").classList.toggle("active", DC_MODE === "return");
+  }
+  CART = [];
+  SELECTED_RETURN = null;
+  hideBanner();
+  renderTabContent();
+}
+
+function renderTabContent() {
+  var isReturn = (ACTIVE_TAB === "giao_nhan_dung_cu" && DC_MODE === "return");
+  document.getElementById("scanCard").classList.toggle("hidden", isReturn);
+  document.getElementById("btnClearCart").classList.toggle("hidden", isReturn);
+  document.getElementById("headerTitle").textContent = isReturn ? "Chọn phiếu & điền giờ trả" : "Thông tin chung";
+  document.getElementById("btnSubmit").textContent = isReturn ? "Cập nhật giờ trả" : "Gửi vào Google Sheet";
+
   renderHeaderFields();
   updateEndTimeAuto();
-  applyAutoCodeFromCache(true);
-  fetchNextCodesFromSheet(false);
-  refreshDatalist();
-  renderQuickChips();
-  CART = [];
+  if (isReturn) {
+    fetchPendingReturns();
+  } else {
+    applyAutoCodeFromCache(true);
+    fetchNextCodesFromSheet(false);
+    refreshDatalist();
+    renderQuickChips();
+  }
   renderCart();
-  hideBanner();
 }
 
 function renderQuickChips() {
@@ -468,15 +611,22 @@ function renderHeaderFields() {
       "<div><label>Người bật lò</label><select id=\"f_nguoi_bat_lo\" onchange=\"toggleOther('f_nguoi_bat_lo','w_bat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_bat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_bat_lo_khac\" placeholder=\"Tên người bật lò\"></div></div>" +
       "<div><label>Người tắt lò</label><select id=\"f_nguoi_tat_lo\" onchange=\"toggleOther('f_nguoi_tat_lo','w_tat_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "nguoi_truc") + "</select><div id=\"w_tat_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_tat_lo_khac\" placeholder=\"Tên người tắt lò\"></div></div>";
   } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
-    el.innerHTML =
-      "<div><label>Mã giao nhận dụng cụ (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_giao_dc\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12GN1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
-      "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dc\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>" +
-      "<div><label>Giờ giao *</label><input id=\"f_gio_giao_dc\" type=\"time\" value=\"" + t + "\"></div>" +
-      "<div><label>Giờ nhận/trả (nếu có)</label><input id=\"f_gio_nhan_tra_dc\" type=\"time\"></div>" +
-      "<div><label>Người giao</label><select id=\"f_nguoi_giao_dc\" onchange=\"toggleOther('f_nguoi_giao_dc','w_giao_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "huy") + "</select><div id=\"w_giao_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_giao_dc_khac\" placeholder=\"Tên người giao\"></div></div>" +
-      "<div><label>Người nhận *</label><select id=\"f_nguoi_nhan_dc\" onchange=\"toggleOther('f_nguoi_nhan_dc','w_nhan_khac')\">" + optionsHtml("ds_nguoi_nhan", "thao") + "</select><div id=\"w_nhan_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_nhan_dc_khac\" placeholder=\"Tên người nhận\"></div></div>" +
-      "<div><label>Khoa/Phòng *</label><select id=\"f_khoa_phong_dc\" onchange=\"toggleOther('f_khoa_phong_dc','w_khoa_khac')\">" + optionsHtml("ds_khoa_phong", "B5") + "</select><div id=\"w_khoa_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_khoa_phong_dc_khac\" placeholder=\"Tên Khoa/Phòng\"></div></div>" +
-      "<div><label>Ghi chú phiếu</label><input id=\"f_ghi_chu_phieu_dc\" placeholder=\"Tùy chọn\"></div>";
+    if (DC_MODE === "return") {
+      el.innerHTML =
+        "<div style=\"grid-column:1/-1;\"><label>Chọn phiếu đang chờ trả (chưa có giờ trả) *</label><div class=\"input-group\"><select id=\"f_pending_select\" onchange=\"onPendingReturnSelected()\"><option value=\"\">Đang tải...</option></select><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"fetchPendingReturns()\">↻ Tải lại</button></div><div id=\"pendingInfoBox\" class=\"info-box hidden\"></div></div>" +
+        "<div><label>Giờ nhận/trả *</label><input id=\"f_gio_tra_cap_nhat\" type=\"time\" value=\"" + t + "\"></div>" +
+        "<div><label>Ghi chú phiếu (nếu bổ sung)</label><input id=\"f_ghi_chu_tra_phieu\" placeholder=\"Tùy chọn\"></div>";
+    } else {
+      el.innerHTML =
+        "<div><label>Mã giao nhận dụng cụ (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_giao_dc\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12GN1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
+        "<div><label>Ngày giao nhận *</label><input id=\"f_ngay_giao_dc\" type=\"date\" value=\"" + d + "\" onchange=\"onDateChanged()\"></div>" +
+        "<div><label>Giờ giao *</label><input id=\"f_gio_giao_dc\" type=\"time\" value=\"" + t + "\"></div>" +
+        "<div><label>Giờ nhận/trả <span class=\"muted\">(để trống nếu chưa trả)</span></label><input id=\"f_gio_nhan_tra_dc\" type=\"time\"></div>" +
+        "<div><label>Người giao</label><select id=\"f_nguoi_giao_dc\" onchange=\"toggleOther('f_nguoi_giao_dc','w_giao_khac')\">" + optionsHtml("ds_nguoi_van_hanh", "huy") + "</select><div id=\"w_giao_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_giao_dc_khac\" placeholder=\"Tên người giao\"></div></div>" +
+        "<div><label>Người nhận *</label><select id=\"f_nguoi_nhan_dc\" onchange=\"toggleOther('f_nguoi_nhan_dc','w_nhan_khac')\">" + optionsHtml("ds_nguoi_nhan", "thao") + "</select><div id=\"w_nhan_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_nguoi_nhan_dc_khac\" placeholder=\"Tên người nhận\"></div></div>" +
+        "<div><label>Khoa/Phòng *</label><select id=\"f_khoa_phong_dc\" onchange=\"toggleOther('f_khoa_phong_dc','w_khoa_khac')\">" + optionsHtml("ds_khoa_phong", "B5") + "</select><div id=\"w_khoa_khac\" class=\"hidden\" style=\"margin-top:6px;\"><input id=\"f_khoa_phong_dc_khac\" placeholder=\"Tên Khoa/Phòng\"></div></div>" +
+        "<div><label>Ghi chú phiếu</label><input id=\"f_ghi_chu_phieu_dc\" placeholder=\"Tùy chọn\"></div>";
+    }
   } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
     el.innerHTML =
       "<div><label>Mã giao nhận đồ vải (tự động) *</label><div class=\"input-group\"><input id=\"f_ma_giao_dv\" oninput=\"onManualCodeEdited()\" placeholder=\"Vd: 12GN1801\"><button type=\"button\" class=\"btn btn-outline btn-sm\" onclick=\"refreshAutoCodeButton()\" title=\"Lấy STT tiếp theo từ Sheet\">↻ Auto</button></div></div>" +
@@ -498,12 +648,12 @@ function toggleOther(selId, wrapId) {
 
 function fillNowTime() {
   var t = nowTimeStr();
-  ["f_gio_bat_dau","f_gio_giao_dc","f_gio_bat_dau_plasma"].forEach(function(id) {
+  ["f_gio_bat_dau","f_gio_giao_dc","f_gio_bat_dau_plasma","f_gio_tra_cap_nhat"].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.value = t;
   });
   updateEndTimeAuto();
-  showToast("Đã lấy giờ bắt đầu " + t + " & tự tính giờ kết thúc!");
+  showToast("Đã lấy giờ hiện tại: " + t);
 }
 
 function currentListKey() {
@@ -689,7 +839,8 @@ function addOrIncrementCart(code, label, qtyDelta) {
       return;
     }
   }
-  CART.unshift({ code: code, label: label, qty: delta, tt_giao: "day_du", tt_nhan: "day_du", ghi_chu: "" });
+  // Khi giao dụng cụ lần đầu, tình trạng nhận/trả mặc định là "chua_tra" (để trống)
+  CART.unshift({ code: code, label: label, qty: delta, tt_giao: "day_du", tt_nhan: "chua_tra", ghi_chu: "" });
   renderCart();
 }
 
@@ -713,19 +864,45 @@ function removeCart(idx) {
 }
 
 function updateFooterCounts() {
+  var isReturn = (ACTIVE_TAB === "giao_nhan_dung_cu" && DC_MODE === "return");
   var total = CART.reduce(function(s, it) { return s + (parseInt(it.qty, 10) || 1); }, 0);
-  document.getElementById("cartCount").textContent = CART.length;
-  document.getElementById("totalQtyText").textContent = total;
+  var titleEl = document.getElementById("cartTitle");
+  if (titleEl) {
+    titleEl.innerHTML = isReturn
+      ? ("Dụng cụ trong phiếu trả (<span id=\"cartCount\">" + CART.length + "</span> dòng)")
+      : ("Danh sách đã quét (<span id=\"cartCount\">" + CART.length + "</span> dòng)");
+  }
+  var footerSum = document.getElementById("footerSummary");
+  if (footerSum) {
+    footerSum.innerHTML = isReturn
+      ? ("Cập nhật giờ trả cho <b id=\"totalQtyText\">" + CART.length + "</b> dòng")
+      : ("<b id=\"totalQtyText\">" + total + "</b> món sẽ được ghi");
+  }
 }
 
 function renderCart() {
   var el = document.getElementById("cartList");
+  var isReturn = (ACTIVE_TAB === "giao_nhan_dung_cu" && DC_MODE === "return");
   updateFooterCounts();
   if (!CART.length) {
-    el.innerHTML = "<div class=\"muted\">Chưa có vật tư/dụng cụ nào. Hãy bật camera, chạm nút nhanh hoặc gõ mã ở trên.</div>";
+    el.innerHTML = isReturn
+      ? "<div class=\"muted\">Hãy chọn 1 phiếu đang chờ trả ở phía trên để kiểm tra và điền giờ trả.</div>"
+      : "<div class=\"muted\">Chưa có vật tư/dụng cụ nào. Hãy bật camera, chạm nút nhanh hoặc gõ mã ở trên.</div>";
     return;
   }
   el.innerHTML = CART.map(function(it, idx) {
+    if (isReturn) {
+      return "<div class=\"cart-item\">" +
+        "<div class=\"cart-head\">" +
+          "<div><span class=\"cart-code\">" + esc(it.code) + "</span><span class=\"cart-title\">" + esc(it.label) + "</span></div>" +
+          "<span class=\"muted\">SL: <b>" + it.qty + "</b> · Lúc giao: <b>" + esc(it.tt_giao) + "</b></span>" +
+        "</div>" +
+        "<div class=\"grid grid-2\" style=\"margin-top:8px;\">" +
+          "<div><label>Tình trạng khi nhận/trả *</label><select onchange=\"CART[" + idx + "].tt_nhan=this.value\">" + optionsHtml("ds_tinh_trang_nhan", it.tt_nhan || "day_du") + "</select></div>" +
+          "<div><label>Ghi chú (nếu thiếu/hỏng)</label><input value=\"" + esc(it.ghi_chu) + "\" placeholder=\"Ghi chú...\" oninput=\"CART[" + idx + "].ghi_chu=this.value\"></div>" +
+        "</div>" +
+      "</div>";
+    }
     var extra = "";
     if (ACTIVE_TAB === "giao_nhan_dung_cu") {
       extra =
@@ -787,20 +964,30 @@ function buildPayload() {
     p.nguoi_tat_lo_khac = val("f_nguoi_tat_lo_khac");
     p.ds_do_hap = CART.slice().reverse().map(function(it) { return { ma_do_hap: it.code, so_luong_dh: it.qty }; });
   } else if (ACTIVE_TAB === "giao_nhan_dung_cu") {
-    p.ma_giao_dc = val("f_ma_giao_dc") || "AUTO";
-    p.ngay_giao_dc = val("f_ngay_giao_dc");
-    p.gio_giao_dc = val("f_gio_giao_dc");
-    p.gio_nhan_tra_dc = val("f_gio_nhan_tra_dc");
-    p.nguoi_giao_dc = val("f_nguoi_giao_dc");
-    p.nguoi_giao_dc_khac = val("f_nguoi_giao_dc_khac");
-    p.nguoi_nhan_dc = val("f_nguoi_nhan_dc");
-    p.nguoi_nhan_dc_khac = val("f_nguoi_nhan_dc_khac");
-    p.khoa_phong_dc = val("f_khoa_phong_dc");
-    p.khoa_phong_dc_khac = val("f_khoa_phong_dc_khac");
-    p.ghi_chu_phieu_dc = val("f_ghi_chu_phieu_dc");
-    p.ds_dung_cu_gn = CART.slice().reverse().map(function(it) {
-      return { ma_dung_cu_gn: it.code, so_luong_gn_dc: it.qty, tinh_trang_giao: it.tt_giao, tinh_trang_nhan: it.tt_nhan, ghi_chu_gn_dc: it.ghi_chu };
-    });
+    if (DC_MODE === "return") {
+      p._action = "update_return";
+      p.ma_giao_dc = SELECTED_RETURN ? SELECTED_RETURN.ma_giao : val("f_pending_select");
+      p.gio_nhan_tra_dc = val("f_gio_tra_cap_nhat");
+      p.ghi_chu_phieu_dc = val("f_ghi_chu_tra_phieu");
+      p.ds_dung_cu_gn = CART.map(function(it) {
+        return { ma_dung_cu_gn: it.code, tinh_trang_nhan: it.tt_nhan, ghi_chu_gn_dc: it.ghi_chu };
+      });
+    } else {
+      p.ma_giao_dc = val("f_ma_giao_dc") || "AUTO";
+      p.ngay_giao_dc = val("f_ngay_giao_dc");
+      p.gio_giao_dc = val("f_gio_giao_dc");
+      p.gio_nhan_tra_dc = val("f_gio_nhan_tra_dc");
+      p.nguoi_giao_dc = val("f_nguoi_giao_dc");
+      p.nguoi_giao_dc_khac = val("f_nguoi_giao_dc_khac");
+      p.nguoi_nhan_dc = val("f_nguoi_nhan_dc");
+      p.nguoi_nhan_dc_khac = val("f_nguoi_nhan_dc_khac");
+      p.khoa_phong_dc = val("f_khoa_phong_dc");
+      p.khoa_phong_dc_khac = val("f_khoa_phong_dc_khac");
+      p.ghi_chu_phieu_dc = val("f_ghi_chu_phieu_dc");
+      p.ds_dung_cu_gn = CART.slice().reverse().map(function(it) {
+        return { ma_dung_cu_gn: it.code, so_luong_gn_dc: it.qty, tinh_trang_giao: it.tt_giao, tinh_trang_nhan: it.tt_nhan, ghi_chu_gn_dc: it.ghi_chu };
+      });
+    }
   } else if (ACTIVE_TAB === "giao_nhan_do_vai") {
     p.ma_giao_dv = val("f_ma_giao_dv") || "AUTO";
     p.ngay_giao_dv = val("f_ngay_giao_dv");
@@ -828,14 +1015,25 @@ function submitForm() {
     showBanner(false, "Bạn chưa nhập URL Apps Script (/exec). Hãy dán URL vào ô Kết nối Sheet rồi bấm Lưu.");
     return;
   }
-  if (!CART.length) {
+  var isReturn = (ACTIVE_TAB === "giao_nhan_dung_cu" && DC_MODE === "return");
+  if (isReturn) {
+    if (!SELECTED_RETURN) {
+      showBanner(false, "Vui lòng chọn 1 phiếu đang chờ trả.");
+      return;
+    }
+    if (!val("f_gio_tra_cap_nhat")) {
+      showBanner(false, "Vui lòng nhập Giờ nhận/trả.");
+      return;
+    }
+  } else if (!CART.length) {
     showBanner(false, "Vui lòng quét hoặc thêm ít nhất 1 dụng cụ/vật tư.");
     return;
   }
+
   var payload = buildPayload();
   var btn = document.getElementById("btnSubmit");
   btn.disabled = true;
-  btn.textContent = "Đang gửi vào Sheet...";
+  btn.textContent = isReturn ? "Đang cập nhật giờ trả..." : "Đang gửi vào Sheet...";
 
   fetch(gasUrl, {
     method: "POST",
@@ -846,27 +1044,35 @@ function submitForm() {
   .then(function(r) { return r.text(); })
   .then(function(txt) {
     btn.disabled = false;
-    btn.textContent = "Gửi vào Google Sheet";
+    btn.textContent = isReturn ? "Cập nhật giờ trả" : "Gửi vào Google Sheet";
     var res = JSON.parse(txt);
     if (res && res.status === "OK") {
-      var codeMsg = res.assigned_code ? ("Mã " + res.assigned_code + " — ") : "";
-      showBanner(true, "Thành công! " + codeMsg + "Đã ghi " + res.rows_written + " dòng vào nhật ký (" + res.loai_nhat_ky + ").");
-      CART = [];
-      renderCart();
-      var dateStr = val(activeDateInputId()) || todayStr();
-      if (res.next_codes) {
-        NEXT_CODES_CACHE[dateStr] = res.next_codes;
+      if (isReturn) {
+        showBanner(true, "Đã cập nhật giờ trả cho phiếu " + res.assigned_code + " (" + res.rows_written + " dòng dụng cụ).");
+        SELECTED_RETURN = null;
+        CART = [];
+        renderCart();
+        fetchPendingReturns();
+      } else {
+        var codeMsg = res.assigned_code ? ("Mã " + res.assigned_code + " — ") : "";
+        showBanner(true, "Thành công! " + codeMsg + "Đã ghi " + res.rows_written + " dòng vào nhật ký (" + res.loai_nhat_ky + ").");
+        CART = [];
+        renderCart();
+        var dateStr = val(activeDateInputId()) || todayStr();
+        if (res.next_codes) {
+          NEXT_CODES_CACHE[dateStr] = res.next_codes;
+        }
+        AUTO_CODE_ACTIVE = true;
+        applyAutoCodeFromCache(true);
+        fillNowTime();
       }
-      AUTO_CODE_ACTIVE = true;
-      applyAutoCodeFromCache(true);
-      fillNowTime();
     } else {
       showBanner(false, "Không ghi được: " + (res && res.message ? res.message : txt));
     }
   })
   .catch(function(err) {
     btn.disabled = false;
-    btn.textContent = "Gửi vào Google Sheet";
+    btn.textContent = isReturn ? "Cập nhật giờ trả" : "Gửi vào Google Sheet";
     showBanner(false, "Lỗi gửi dữ liệu: " + (err && err.message ? err.message : err));
   });
 }
